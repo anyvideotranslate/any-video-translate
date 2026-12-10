@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-10-07T22:07:42.659Z",
+  "pricing": {
+    "source": "website_price_table",
+    "country": "US",
+    "currency": "USD",
+    "message": "Prices may vary slightly at checkout",
+    "packs": [
+      {
+        "id": "web_minutes_15",
+        "minutes": 15,
+        "amount": 3.99,
+        "currency": "USD"
+      },
+      {
+        "id": "web_minutes_60",
+        "minutes": 60,
+        "amount": 9.99,
+        "currency": "USD"
+      },
+      {
+        "id": "web_minutes_150",
+        "minutes": 150,
+        "amount": 19.99,
+        "currency": "USD"
+      },
+      {
+        "id": "web_minutes_400",
+        "minutes": 400,
+        "amount": 44.99,
+        "currency": "USD"
+      }
+    ]
+  },
+  "languages": {
+    "languages": [
+      {
+        "code": "am",
+        "name": "Amharic",
+        "native": "አማርኛ",
+        "region": "Africa",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ar",
+        "name": "Arabic",
+        "native": "العربية",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "as",
+        "name": "Assamese",
+        "native": "অসমীয়া",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "bn",
+        "name": "Bengali",
+        "native": "বাংলা",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "brx",
+        "name": "Bodo",
+        "native": "बड़ो",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "pt",
+        "name": "Brazilian Portuguese",
+        "native": "Português",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "cs",
+        "name": "Czech",
+        "native": "Čeština",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "da",
+        "name": "Danish",
+        "native": "Dansk",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "doi",
+        "name": "Dogri",
+        "native": "डोगरी",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "nl",
+        "name": "Dutch",
+        "native": "Nederlands",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "en",
+        "name": "English",
+        "native": "English",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "fi",
+        "name": "Finnish",
+        "native": "Suomi",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "fr",
+        "name": "French",
+        "native": "Français",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "de",
+        "name": "German",
+        "native": "Deutsch",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "el",
+        "name": "Greek",
+        "native": "Ελληνικά",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "gu",
+        "name": "Gujarati",
+        "native": "ગુજરાતી",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ha",
+        "name": "Hausa",
+        "native": "Hausa",
+        "region": "Africa",
+        "voiceAvailable": true
+      },
+      {
+        "code": "he",
+        "name": "Hebrew",
+        "native": "עברית",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": false
+      },
+      {
+        "code": "hi",
+        "name": "Hindi",
+        "native": "हिन्दी",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "hu",
+        "name": "Hungarian",
+        "native": "Magyar",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "ig",
+        "name": "Igbo",
+        "native": "Igbo",
+        "region": "Africa",
+        "voiceAvailable": true
+      },
+      {
+        "code": "id",
+        "name": "Indonesian",
+        "native": "Bahasa Indonesia",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "it",
+        "name": "Italian",
+        "native": "Italiano",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ja",
+        "name": "Japanese",
+        "native": "日本語",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "kn",
+        "name": "Kannada",
+        "native": "ಕನ್ನಡ",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ks",
+        "name": "Kashmiri",
+        "native": "کٲشُر",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "kok",
+        "name": "Konkani",
+        "native": "कोंकणी",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ko",
+        "name": "Korean",
+        "native": "한국어",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "mai",
+        "name": "Maithili",
+        "native": "मैथिली",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ms",
+        "name": "Malay",
+        "native": "Melayu",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": false
+      },
+      {
+        "code": "ml",
+        "name": "Malayalam",
+        "native": "മലയാളം",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "zh",
+        "name": "Mandarin Chinese (simplified)",
+        "native": "中文",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "mni",
+        "name": "Manipuri",
+        "native": "ꯃꯤꯇꯩꯂꯣꯟ",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "mr",
+        "name": "Marathi",
+        "native": "मराठी",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ne",
+        "name": "Nepali",
+        "native": "नेपाली",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "no",
+        "name": "Norwegian",
+        "native": "Norsk",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "or",
+        "name": "Odia",
+        "native": "ଓଡ଼ିଆ",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "fa",
+        "name": "Persian",
+        "native": "فارسی",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": false
+      },
+      {
+        "code": "pl",
+        "name": "Polish",
+        "native": "Polski",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "pa",
+        "name": "Punjabi",
+        "native": "ਪੰਜਾਬੀ",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "ro",
+        "name": "Romanian",
+        "native": "Română",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "ru",
+        "name": "Russian",
+        "native": "Русский",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "sa",
+        "name": "Sanskrit",
+        "native": "संस्कृतम्",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "sat",
+        "name": "Santali",
+        "native": "ᱥᱟᱱᱛᱟᱲᱤ",
+        "region": "India",
+        "voiceAvailable": false
+      },
+      {
+        "code": "sd",
+        "name": "Sindhi",
+        "native": "سنڌي",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "si",
+        "name": "Sinhala",
+        "native": "සිංහල",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": false
+      },
+      {
+        "code": "es",
+        "name": "Spanish",
+        "native": "Español",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "sv",
+        "name": "Swedish",
+        "native": "Svenska",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "tl",
+        "name": "Tagalog",
+        "native": "Filipino",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": false
+      },
+      {
+        "code": "ta",
+        "name": "Tamil",
+        "native": "தமிழ்",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "te",
+        "name": "Telugu",
+        "native": "తెలుగు",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "th",
+        "name": "Thai",
+        "native": "ไทย",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "tr",
+        "name": "Turkish",
+        "native": "Türkçe",
+        "region": "Europe and the Americas",
+        "voiceAvailable": true
+      },
+      {
+        "code": "uk",
+        "name": "Ukrainian",
+        "native": "Українська",
+        "region": "Europe and the Americas",
+        "voiceAvailable": false
+      },
+      {
+        "code": "ur",
+        "name": "Urdu",
+        "native": "اردو",
+        "region": "India",
+        "voiceAvailable": true
+      },
+      {
+        "code": "vi",
+        "name": "Vietnamese",
+        "native": "Tiếng Việt",
+        "region": "Asia and the Middle East",
+        "voiceAvailable": true
+      },
+      {
+        "code": "yo",
+        "name": "Yoruba",
+        "native": "Yorùbá",
+        "region": "Africa",
+        "voiceAvailable": true
+      }
+    ],
+    "regions": [
+      "Europe and the Americas",
+      "Asia and the Middle East",
+      "India",
+      "Africa"
+    ]
+  }
+}

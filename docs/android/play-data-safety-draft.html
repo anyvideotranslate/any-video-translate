@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Any Video Translate — Play data-safety draft</title>
+<style>
+body{font:16px/1.6 system-ui,sans-serif;color:#24173a;background:#faf6f0;margin:0}
+main{max-width:1050px;margin:auto;padding:36px 24px 72px}
+h1,h2,h3{line-height:1.2}h1{font-size:34px}h2{margin-top:36px}
+a{color:#553490}.note{background:#fff0ca;border-left:5px solid #d89219;padding:16px}
+table{border-collapse:collapse;width:100%;background:white;font-size:14px}
+th,td{border:1px solid #ddd3c4;padding:12px;text-align:left;vertical-align:top}
+th{background:#eee5d8}code{font-size:.9em;overflow-wrap:anywhere}.table{overflow-x:auto}
+li{margin:.4em 0}.small{font-size:14px;color:#62586b}
+@media print{body{background:white}main{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}
+</style>
+<main>
+<h1>Google Play data-safety draft</h1>
+<p><strong>Any Video Translate · com.anyvideotranslate.app · 1.0.1 (7)</strong></p>
+<p class="note"><strong>DRAFT — NOT SUBMITTED.</strong> Prepared for the Android build on 17 October 2026. This is a code/configuration-based declaration worksheet, not a completed legal or Play Console review. Purchases will be tested later through Play internal testing. Confirm the outstanding items below before submitting.</p>
+
+<h2>1. Top-level answers</h2>
+<div class="table"><table>
+<tr><th>Play question</th><th>Draft answer and qualification</th></tr>
+<tr><td>Does the app collect or share any listed data types?</td><td><strong>Yes.</strong> Account information, uploaded media, account/device identifiers, job metadata and purchase records leave the device.</td></tr>
+<tr><td>Is collected data encrypted in transit?</td><td><strong>Yes, for the supported final configuration.</strong> The app uses HTTPS for its API, authentication, RevenueCat and speech/language services. The final build rejects a noncanonical API origin and does not enable the USB HTTP relay. This does not make an at-rest encryption claim.</td></tr>
+<tr><td>Can users request account/data deletion?</td><td><strong>Yes in the app.</strong> There is an account-deletion flow, subject to active work and required financial/security record handling. <strong>Submission gate:</strong> verify it on the installed APK, verify the deletion workflow covers processors, and supply a publicly accessible web resource for requesting account/data deletion without reinstalling the app.</td></tr>
+<tr><td>Account-creation methods</td><td><strong>Email/password and Google sign-in.</strong> A guest trial is also present. Do not claim the app has no account creation.</td></tr>
+<tr><td>Privacy-policy URL</td><td><a href="https://anyvideotranslate.com/privacy">https://anyvideotranslate.com/privacy</a>. Review the existing page before Play submission; the website has not been changed as part of this work.</td></tr>
+<tr><td>Independent security review / payment security certification</td><td><strong>Do not claim certification.</strong> No evidence of an eligible independent review or certification was supplied.</td></tr>
+</table></div>
+
+<h2>2. Data-type answers</h2>
+<p>“Not ephemeral” means information is retained beyond memory-only processing of a real-time request. Media held for 24 hours is <strong>not</strong> ephemeral under Google's definition. Required/optional below describes the current feature, not whether installing the app is optional.</p>
+<div class="table"><table>
+<tr><th>Play category / type</th><th>Collected? / ephemeral?</th><th>Required or optional</th><th>Purpose</th></tr>
+<tr><td>Personal info → Email address</td><td><strong>Yes / No</strong></td><td>Required for an email account; Google sign-in also supplies an account email. Guest use does not require the user to enter one.</td><td>Account management, app functionality; security and support where applicable.</td></tr>
+<tr><td>Personal info → User IDs</td><td><strong>Yes / No</strong></td><td>Required for signed-in account services and account-owned purchases/history; guest identities are also maintained for trial enforcement.</td><td>Account management, app functionality, fraud prevention/security/compliance.</td></tr>
+<tr><td>Personal info → Name</td><td><strong>Yes, when a profile/display name is supplied / No</strong></td><td>Optional profile information or information supplied through sign-in.</td><td>Account management.</td></tr>
+<tr><td>Photos and videos → Videos</td><td><strong>Yes / No</strong></td><td>User-selected; optional across the app, necessary to translate a selected video.</td><td>App functionality: speech recognition, translation, dubbing, subtitles and playback/export.</td></tr>
+<tr><td>Audio files → Voice or sound recordings</td><td><strong>Yes / No</strong></td><td>User-selected; includes voice notes and extracted speech from videos. No in-app microphone recording is implemented.</td><td>App functionality: speech recognition, translation and voice generation.</td></tr>
+<tr><td>Audio files → Music files / Other audio files</td><td><strong>Yes when those audio types are uploaded / No</strong></td><td>User-selected audio. Supported audio selection is not limited to voice notes.</td><td>App functionality. Do not declare “no audio collected” simply because microphone permission was removed.</td></tr>
+<tr><td>Files and docs → Files and docs</td><td><strong>Yes for filenames and file metadata / No</strong></td><td>Metadata accompanies a selected upload; the app is not a general document-upload service.</td><td>App functionality: identifying, processing and exporting the selected file.</td></tr>
+<tr><td>Financial info → Purchase history</td><td><strong>Yes / No</strong></td><td>Required when using purchases; not a collection toggle. Include this in the eventual Play declaration even though this APK is for non-purchase testing.</td><td>App functionality and analytics, following RevenueCat guidance; accounting, fraud prevention/security/compliance where applicable.</td></tr>
+<tr><td>Device or other IDs</td><td><strong>Yes / No</strong></td><td>Required by the current trial-protection/request implementation; no user toggle. Android ID is read and submitted to the backend. Guest identity is derived from it; a device record also exists server-side.</td><td>Fraud prevention/security/compliance and app functionality: preventing repeated starter/guest claims and enforcing trial limits. Not advertising.</td></tr>
+<tr><td>App activity → Other user-generated content</td><td><strong>Yes / No</strong></td><td>Derived transcripts, translated text and subtitles accompany a chosen translation. Ratings/reason/comment feedback is optional.</td><td>App functionality; analytics for submitted quality feedback and aggregate quality review.</td></tr>
+<tr><td>App activity → App interactions</td><td><strong>Yes for service usage/history and feedback / No</strong></td><td>Job/account/billing usage records are required for these services; feedback is optional.</td><td>App functionality, fraud protection and analytics for usage/quality aggregates. No advertising behavior profile is implemented.</td></tr>
+<tr><td>App info and performance → Diagnostics</td><td><strong>Yes for server operational/failure records / No</strong></td><td>Operational processing; no separate crash-reporting or advertising SDK was identified in the app.</td><td>App functionality, troubleshooting and service reliability. Review log contents and retention before final submission.</td></tr>
+<tr><td>Location → Approximate location</td><td><strong>Needs final processor review.</strong> No location sensor is used. IP addresses are necessarily visible to hosting/authentication services, and country inference may be used by service infrastructure.</td><td>Do not answer “No” solely because location permissions are removed. Confirm whether Clerk/hosting derive or retain location; disclose collection if they do. Locale/currency alone is not location, according to RevenueCat.</td><td>Security/fraud protection and regional service behavior only where actually used. No precise location use was found.</td></tr>
+</table></div>
+<p class="small"><strong>Do not select without new evidence:</strong> contacts, calendar, SMS/MMS, call logs, browsing history, credit score, full payment-card details, precise location, or advertising IDs. The app does not read WhatsApp messages: it receives only the media file explicitly shared by the user. Content inside a voluntarily uploaded recording is still personal data, even when no separate contacts/messages permission is used.</p>
+
+<h2>3. “Collected” versus “shared”</h2>
+<p>Mark the relevant data as <strong>collected</strong>. Google's service-provider exception can mean a transfer does not need to be marked as <strong>shared</strong> when the recipient processes the data only on the developer's behalf and instructions. It is not a blanket exception for every third party.</p>
+<ul>
+<li><strong>Draft shared answer: conditional.</strong> “Not shared” is supportable only after confirming processor contracts, enabled integrations and the recipient's use of the relevant data. Do not submit a universal “no sharing” claim from code inspection alone.</li>
+<li>Check Google sign-in/Play and all AI-provider terms for any independent processing. Mark the applicable categories shared if they fall outside Google's exceptions.</li>
+<li>User-triggered export through Android's share sheet may qualify for the user-initiated-transfer exception. It does not authorize the app to send unrelated account data to the chosen destination.</li>
+<li>No sale of data, advertising attribution or targeted-advertising integration was identified in the inspected application code.</li>
+</ul>
+
+<h2>4. Retention: what can currently be stated</h2>
+<div class="table"><table>
+<tr><th>Data</th><th>Observed behavior / draft wording</th></tr>
+<tr><td>Completed job media and job artifacts</td><td>The worker sets result expiry to <strong>24 hours after the job finishes</strong>. Access is denied after expiry; deletion is scheduled/retried. A storage outage can delay physical removal, so do not promise deletion to the exact second. The job store covers the source, output and associated job files.</td></tr>
+<tr><td>Prepared uploads that never start</td><td><strong>30-minute inactivity lifetime</strong>, refreshed by a heartbeat while the preparation is in use. Cancellation/removal can delete sooner; heartbeat use can extend the total wall-clock lifetime.</td></tr>
+<tr><td>Failed/cancelled/abandoned jobs</td><td>Automatic cleanup exists. Finished records use the finished-result lifetime; stale terminal records without a finish time have a <strong>27-hour fallback from creation</strong>. Do not claim every failure is deleted immediately.</td></tr>
+<tr><td>Local downloaded/cache files and exports</td><td>Server expiry does not delete a copy already saved on the phone or shared to another app. App-private cache is separate and may be removed by app/OS cleanup. Files the user exports remain under their control; do not promise a universal 24-hour deletion for those files.</td></tr>
+<tr><td>Account email, profile, balances, purchase records and feedback</td><td>Kept for account/service operation, subject to account deletion. Some financial, anti-fraud and legal records may need to be retained. <strong>Exact retained categories, legal basis and retention periods need owner confirmation.</strong></td></tr>
+<tr><td>Device trial-protection records</td><td>Persistent server records exist to prevent repeated free claims. <strong>No reviewed short automatic deletion deadline was established.</strong> Do not describe these as anonymous, ephemeral, or guaranteed erased with every account deletion. Define/document the limited anti-fraud retention policy before submission.</td></tr>
+<tr><td>Service logs, backups and AI-provider copies</td><td>Separate from the primary job store. This audit does not establish a uniform retention or deletion deadline across these systems. Confirm backup expiry, diagnostic logging and each provider's configured retention and contractual safeguards. The app's 24-hour result expiry is not a promise about every processor's logs.</td></tr>
+</table></div>
+
+<h2>5. Providers that process data</h2>
+<p>Not every provider is used for every file. The language, source and target voice determine which processing path is called.</p>
+<div class="table"><table>
+<tr><th>Provider</th><th>Role / data potentially processed</th></tr>
+<tr><td>Replit</td><td>Production API/worker hosting, database and private object storage: account identifiers, trial-device records, uploads/results, job/billing metadata and operational logs.</td></tr>
+<tr><td>Clerk</td><td>Account email/profile, authentication credentials/sessions, identifiers and authentication/security metadata. Review IP/device/session retention and deletion.</td></tr>
+<tr><td>Google Identity</td><td>Google sign-in and the associated identity/authorization exchange.</td></tr>
+<tr><td>Google Play</td><td>Store distribution and purchase processing when enabled: purchase tokens, products and transaction records. The app does not receive full card numbers.</td></tr>
+<tr><td>RevenueCat</td><td>Google Play purchase validation, account-linked purchase history and virtual-currency grants/balances. Uses the stable account user ID. Play credentials for the final package were still unconfigured at audit time; live purchase readiness is not claimed.</td></tr>
+<tr><td>Google Cloud / Gemini</td><td>Speech/language and voice-generation paths: audio and/or source/translated text, depending on the selected model/path.</td></tr>
+<tr><td>OpenAI</td><td>Language processing/review: source and translated dialogue and related request context, depending on the path.</td></tr>
+<tr><td>Groq</td><td>Whisper-compatible speech recognition/fallback and configured language-processing paths: audio or text as applicable.</td></tr>
+<tr><td>Deepgram</td><td>Speech-to-text: audio and language/context needed for transcription.</td></tr>
+<tr><td>Sarvam</td><td>Indian-language speech/voice processing: audio and/or translated text.</td></tr>
+<tr><td>Spitch</td><td>African-language recognition/translation/voices on enabled routes: audio and/or dialogue text.</td></tr>
+<tr><td>Resend</td><td>Configured service-email/owner-alert delivery: recipient addresses and the email payload sent by the server. Do not claim that uploads are routinely emailed; payload and delivery setup need review before final disclosure.</td></tr>
+<tr><td>Android share destination selected by the user</td><td>The exported result and its filename, only when the user chooses to share. The recipient app/service is selected by the user, not a fixed app processor.</td></tr>
+</table></div>
+<p><strong>Not part of the normal Android-user processing path:</strong> Intron is reserved for private administrator comparison work, not the live consumer translation route. Expo/EAS builds and signs the application; it is a build/distribution vendor, not the configured consumer-media translation API. No Expo OTA update integration is enabled. Paddle is a previously planned website option, not an active Android or website checkout provider. Netlify is not the verified production API host. Do not list these as active consumer-media processors without evidence of actual use.</p>
+
+<h2>6. Permissions worksheet</h2>
+<p>The final Android variant explicitly requests Internet and Google Play billing. It blocks microphone, both location permissions, overlay, broad legacy storage, media-library permissions and vibration. No recording or haptics call was found. File selection/sharing/saving uses document-picker/SAF and URI grants. <strong>The finished APK's merged manifest was inspected:</strong> the removals are confirmed, but dependencies still declare CAMERA, USE_BIOMETRIC and USE_FINGERPRINT without application usage. These should be removed before a permission-clean release. No second build has been authorized. See the separate internal APK report for all ten merged permissions, including library and app-private signature permissions. A declared biometric permission does not by itself mean the app collects fingerprint or biometric data.</p>
+<p>Removing permissions does not remove declarations for data actually uploaded, account-linked device IDs, server diagnostics or processor-side collection.</p>
+
+<h2>7. Before submission — unresolved gates</h2>
+<ol>
+<li>Complete the installed-device checklist and verify the final merged permissions.</li>
+<li>Verify the public account-deletion request resource and in-app deletion end-to-end, including relevant provider records and legally retained exceptions.</li>
+<li>Confirm exact device-record, diagnostic-log, backup, legal/accounting and processor retention periods; do not invent deadlines.</li>
+<li>Review Clerk/hosting IP-derived location behavior, provider contracts/data-use terms and active RevenueCat integrations to finalize sharing and approximate-location answers.</li>
+<li>Configure final-package Play/RevenueCat credentials and test purchases later via Play internal testing, including once-only grants and refunds.</li>
+<li>Review the public privacy page for current provider/hosting wording before Play submission. No website edits or form submission are included in this work.</li>
+</ol>
+<h2>Sources</h2>
+<ul>
+<li><a href="https://support.google.com/googleplay/android-developer/answer/10787469?hl=en">Google Play — Provide information for the Data safety section</a></li>
+<li><a href="https://support.google.com/googleplay/android-developer/answer/13327111?hl=en">Google Play — Account deletion requirements</a></li>
+<li><a href="https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety">RevenueCat — Google Play Data Safety guidance</a></li>
+<li>Inspected app configuration, authentication/trial/billing requests, upload/preparation/job storage, export paths, language-provider routing and existing privacy text. No provider contract, regulatory retention schedule or submitted Play form was supplied.</li>
+</ul>
+</main>
+</html>

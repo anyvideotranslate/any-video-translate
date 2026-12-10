@@ -1,0 +1,23 @@
+kind = "web"
+previewPath = "/"
+title = "Any Video Translate Website"
+description = "The complete Any Video Translate website, with root marketing pages and same-domain sign-in and translation."
+version = "1.0.0"
+id = "artifacts/avt-website"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25769
+
+[services.development]
+run = "pnpm --filter @workspace/avt-website run dev"
+
+[services.production]
+build = [ "node", "scripts/publish-billing-release-build.mjs", "web" ]
+run = [ "node", "artifacts/avt-website/scripts/serve-website.mjs" ]
+
+[services.env]
+PORT = "25769"
+BASE_PATH = "/"

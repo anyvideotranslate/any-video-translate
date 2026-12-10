@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#24173A"/>
+<circle cx="1080" cy="80" r="220" fill="#3D2763"/>
+<rect x="80" y="520" width="140" height="10" rx="5" fill="#F4A62A"/>
+<g transform="translate(80,80) scale(3.5)"><circle cx="32" cy="32" r="32" fill="#24173A"/><rect x="10" y="14" width="30" height="22" rx="6" fill="#FAF6F0"/><path d="M15 33 L15 42 L24 35 Z" fill="#FAF6F0"/><rect x="15" y="22" width="2.6" height="6" rx="1.3" fill="#F4A62A"/><rect x="19.5" y="19" width="2.6" height="12" rx="1.3" fill="#F4A62A"/><rect x="24" y="17.5" width="2.6" height="15" rx="1.3" fill="#F4A62A"/><rect x="28.5" y="20.5" width="2.6" height="9" rx="1.3" fill="#F4A62A"/><rect x="33" y="22.5" width="2.6" height="5" rx="1.3" fill="#F4A62A"/><rect x="24" y="28" width="30" height="22" rx="6" fill="#F4A62A" stroke="#24173A" stroke-width="3"/><path d="M49 46 L49 56 L40 48 Z" fill="#F4A62A"/><rect x="29" y="34" width="18" height="2.8" rx="1.4" fill="#24173A"/><rect x="29" y="40" width="12" height="2.8" rx="1.4" fill="#24173A"/></g>
+<text x="330" y="165" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="40" fill="#FAF6F0">Any Video Translate</text>
+<text x="80" y="360" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="76" fill="#FAF6F0">A voice that sounds</text>
+<text x="80" y="450" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="76" fill="#F4A62A">real and authentic.</text>
+</svg>

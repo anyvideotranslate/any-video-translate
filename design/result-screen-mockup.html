@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,300..800&family=Anek+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FAF6F0;--ink:#24173A;--muted:#6B6274;--amber:#F4A62A;--soft:#FCEBCB;--line:#ECE4D9}
+*{box-sizing:border-box}body{margin:0;background:#E9E2D8;font-family:'Anek Latin','Anek Devanagari',system-ui,sans-serif;color:var(--ink);padding:36px}
+.row{display:flex;gap:36px}
+.cap{font-size:14px;font-weight:700;letter-spacing:.06em;color:#8A5300;text-transform:uppercase;margin:0 0 12px 6px}
+.phone{width:340px;height:720px;border-radius:44px;background:#1b1229;padding:10px;box-shadow:0 20px 40px rgba(36,23,58,.25)}
+.scr{position:relative;width:100%;height:100%;border-radius:36px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:46px 18px 10px}
+.top .bk{font-size:22px}.top b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.vid{margin:0 18px;height:190px;border-radius:18px;background:linear-gradient(160deg,#2c3f8f,#141a3a);position:relative;overflow:hidden}
+.vid .sub{position:absolute;left:12px;right:12px;bottom:14px;text-align:center;color:#fff;font-weight:700;font-size:17px;line-height:1.25;text-shadow:0 0 3px #000,0 0 3px #000}
+.vid .sub span{background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.vid .play{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9)}
+.vid .play:after{content:'';position:absolute;left:18px;top:14px;border-left:14px solid var(--ink);border-top:9px solid transparent;border-bottom:9px solid transparent}
+.meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 18px 0;font-size:13px;color:var(--muted)}
+.chip{background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px 9px;font-weight:700;color:var(--ink)}
+.meta a{color:#8A5300;font-weight:700;text-decoration:underline;margin-left:auto}
+.seg{display:flex;margin:12px 18px 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:3px}
+.seg div{flex:1;text-align:center;font-size:13px;font-weight:700;padding:7px 0;border-radius:11px;color:var(--muted)}
+.seg .on{background:var(--ink);color:#fff}
+.acts{display:flex;gap:10px;margin:14px 18px 0}
+.dl{flex:1;height:46px;border-radius:23px;background:var(--amber);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:16px}
+.ib{width:46px;height:46px;border-radius:23px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:18px;background:#fff}
+.keep{margin:10px 18px 0;font-size:12px;color:var(--muted);text-align:center}
+.card{margin:14px 18px 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.card .h{display:flex;justify-content:space-between;font-weight:800;font-size:14px}
+.card .h span{font-size:12px;color:#8A5300}
+.card p{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--ink)}.card p i{color:var(--muted);font-style:normal;margin-right:6px}
+.foot{margin:auto 18px 18px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.rate{display:flex;align-items:center;gap:8px}.rate b{width:34px;height:34px;border-radius:17px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.new{font-weight:800;color:var(--ink);border:1.5px solid var(--ink);border-radius:18px;padding:7px 12px}
+.dim{position:absolute;inset:0;background:rgba(27,18,41,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:26px 26px 34px 34px;padding:10px 18px 22px}
+.grab{width:40px;height:5px;border-radius:3px;background:#D9CFC2;margin:0 auto 12px}
+.sheet h3{margin:0 0 6px;font-size:18px}
+.opt{display:flex;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}
+.opt:last-child{border:0}.opt i{font-style:normal;width:36px;height:36px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:17px}
+.opt b{font-size:15px;display:block}.opt small{font-size:12px;color:var(--muted)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;font-weight:700;padding:9px 16px;border-radius:20px;white-space:nowrap}
+.sv{margin:0 0 12px;height:150px;border-radius:14px;background:linear-gradient(160deg,#2c3f8f,#141a3a);position:relative}
+.sv .s{position:absolute;left:10px;right:10px;text-align:center;color:#fff;font-weight:700}
+.sv .s span{background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.06em;color:#8A5300;margin:10px 0 6px}
+.pills{display:flex;gap:8px}.pills div{flex:1;text-align:center;padding:9px 0;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+.pills .on{border-color:var(--ink);background:var(--ink);color:#fff}
+.pills .a{font-size:12px}.pills .b{font-size:15px}.pills .c{font-size:19px}
+.apply{margin-top:14px;height:44px;border-radius:22px;background:var(--amber);display:flex;align-items:center;justify-content:center;font-weight:800}
+</style></head><body><div class="row">
+
+<div><p class="cap">A · Dubbed video</p><div class="phone"><div class="scr">
+ <div class="top"><span class="bk">←</span><b>When-Elon-realized-Jack-ma.mp4</b></div>
+ <div class="vid"><div class="play"></div><div class="sub"><span>यह असंभव है, क्योंकि</span></div></div>
+ <div class="meta"><span class="chip">Kannada → Hindi</span><span>1:52 · Dub</span><a>Wrong language?</a></div>
+ <div class="seg"><div class="on">Hindi translation</div><div>Original</div></div>
+ <div class="acts"><div class="dl">⬇ Download ▾</div><div class="ib">⤴</div></div>
+ <div class="keep">Kept for 24 hours · download to keep it</div>
+ <div class="card"><div class="h">Transcript <span>Copy</span></div><p><i>0:00</i>मैंने कभी नहीं सोचा था कि मशीनें इंसानों को नियंत्रित करेंगी…</p></div>
+ <div class="foot"><div class="rate">Rate <b>👍</b><b>👎</b></div><div class="new">+ Translate another</div></div>
+</div></div></div>
+
+<div><p class="cap">B · Subtitles only</p><div class="phone"><div class="scr">
+ <div class="top"><span class="bk">←</span><b>When-Elon-realized-Jack-ma.mp4</b></div>
+ <div class="vid"><div class="play"></div><div class="sub"><span>ایہ ممکن نہ چھُ، کیازِ</span></div></div>
+ <div class="meta"><span class="chip">Kannada → Kashmiri</span><span>1:52 · Subtitles</span><a>Wrong language?</a></div>
+ <div class="acts" style="margin-top:16px"><div class="dl">⬇ Download ▾</div><div class="ib">⤴</div></div>
+ <div class="keep">Kept for 24 hours · download to keep it</div>
+ <div class="card"><div class="h">Transcript <span>Copy</span></div><p><i>0:00</i>بے ژندۍ ہند، خاص طور پچھلے دو برس منز…</p></div>
+ <div class="foot"><div class="rate">Rate <b>👍</b><b>👎</b></div><div class="new">+ Translate another</div></div>
+</div></div></div>
+
+<div><p class="cap">C · Download menu (app)</p><div class="phone"><div class="scr">
+ <div class="top"><span class="bk">←</span><b>When-Elon-realized-Jack-ma.mp4</b></div>
+ <div class="vid"><div class="play"></div></div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div><h3>Download</h3>
+  <div class="opt"><i>🎬</i><div><b>Video · Hindi translation</b><small>Saved to Gallery</small></div></div>
+  <div class="opt"><i>💬</i><div><b>Video with subtitles</b><small>Bottom · Medium · <u>Change style</u></small></div></div>
+  <div class="opt"><i>📄</i><div><b>Text only</b><small>All translated lines · Downloads</small></div></div>
+ </div>
+ <div class="toast" style="bottom:250px;display:none">✓ Saved to Gallery</div>
+</div></div></div>
+
+<div><p class="cap">D · Subtitle style</p><div class="phone"><div class="scr">
+ <div class="top"><span class="bk">←</span><b>When-Elon-realized-Jack-ma.mp4</b></div>
+ <div class="vid"></div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div><h3>Subtitle style</h3>
+  <div class="sv"><div class="s" style="bottom:12px;font-size:16px"><span>यह असंभव है, क्योंकि</span></div></div>
+  <div class="lbl">POSITION</div><div class="pills"><div class="on">Bottom</div><div>Middle</div></div>
+  <div class="lbl">SIZE</div><div class="pills"><div class="a">Small</div><div class="b on">Medium</div><div class="c">Large</div></div>
+  <div class="apply">Use this style</div>
+ </div>
+</div></div></div>
+</div></body></html>

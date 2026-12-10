@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Any Video Translate",
+    "slug": "blank-expo-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./avt-design/icon.png",
+    "splash": {
+      "backgroundColor": "#FAF6F0"
+    },
+    "scheme": "any-video-translate",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.anyvideotranslate.sharetest",
+      "versionCode": 6,
+      "adaptiveIcon": {
+        "foregroundImage": "./avt-design/adaptive-icon.png",
+        "backgroundColor": "#FAF6F0"
+      }
+    },
+    "web": {
+      "favicon": "./avt-design/icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "./plugins/withShareDelivery",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "audio/*",
+              "video/*"
+            ]
+          },
+          "ios": {
+            "enabled": false
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4e9dd4c0-1d2c-46e4-a976-e708018cf41f"
+      }
+    },
+    "owner": "jackpraveen"
+  }
+}

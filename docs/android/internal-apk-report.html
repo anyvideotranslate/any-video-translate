@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Any Video Translate — internal APK inspection</title>
+<style>
+body{font:16px/1.6 system-ui,sans-serif;color:#24173a;background:#faf6f0;margin:0}
+main{max-width:980px;margin:auto;padding:36px 24px 64px}h1,h2{line-height:1.2}
+a{color:#553490}code{font-size:.88em;overflow-wrap:anywhere}
+.note{background:#fff0ca;border-left:5px solid #d89219;padding:16px}
+table{width:100%;border-collapse:collapse;background:white;font-size:14px}
+th,td{padding:12px;border:1px solid #ddd3c4;text-align:left;vertical-align:top}
+th{background:#eee5d8}li{margin:.45em 0}h2{margin-top:32px}
+</style>
+<main>
+<h1>Internal APK inspection</h1>
+<p><strong>Any Video Translate · 1.0.1 (7) · 17 October 2026</strong></p>
+<p class="note"><strong>Build finished; permission cleanup is incomplete.</strong> The approved removals succeeded, but dependencies added three unused permissions: Camera, Biometric and Fingerprint. This APK is available for internal testing, not described as a permission-clean launch candidate. No second build, Play upload, submission or publication has been performed.</p>
+<p><a href="https://expo.dev/artifacts/eas/1NWvWbaF6i0351A-F88qO0a9gJFPFEpbNffeeNRLamU.apk"><strong>Download the built APK</strong></a> · <a href="https://expo.dev/accounts/jackpraveen/projects/blank-expo-app/builds/51566480-56e1-4aec-a5c4-8361198d180c">Expo build details</a></p>
+<h2>Verified package and configuration</h2>
+<ul>
+<li>Package: <code>com.anyvideotranslate.app</code>; versionName <code>1.0.1</code>, versionCode <code>7</code>.</li>
+<li>Minimum Android API 24; target API 36.</li>
+<li>The packaged JavaScript includes <code>https://anyvideotranslate.com/api/translation</code>.</li>
+<li>Packaged Expo configuration uses production Clerk key type, proxy <code>https://anyvideotranslate.com/api/__clerk</code>, native scheme <code>anyvideotranslate</code>, and RevenueCat offering <code>android_final</code>.</li>
+<li>File size: 136,015,150 bytes (129.7 MiB). SHA-256: <code>63aceb284aa4dc31ce747690421d1b57eaf4b531941f888fbf4f57c4ecea923b</code>.</li>
+<li>Internal sideload APK signed by EAS using final-package credentials. It does not replace the separate legacy sharetest package.</li>
+</ul>
+<h2>Complete merged requested-permission list</h2>
+<p>Read from the binary <code>AndroidManifest.xml</code> inside the downloaded APK, not inferred from Expo configuration.</p>
+<table>
+<tr><th>Permission</th><th>Interpretation</th></tr>
+<tr><td><code>android.permission.INTERNET</code></td><td>API, sign-in, uploads/downloads and purchase services.</td></tr>
+<tr><td><code>com.android.vending.BILLING</code></td><td>Google Play purchases; later Play testing is still required.</td></tr>
+<tr><td><code>android.permission.ACCESS_NETWORK_STATE</code></td><td>Dependency network-connectivity checks; no runtime permission prompt.</td></tr>
+<tr><td><code>android.permission.MODIFY_AUDIO_SETTINGS</code></td><td>Audio playback/audio-focus dependency permission; does not grant microphone recording.</td></tr>
+<tr><td><code>android.permission.CAMERA</code></td><td><strong>Unused and should be removed.</strong> Declared by the bundled image-picker dependency. No camera/recording feature or camera permission request was found in application code. Declaration alone does not grant runtime camera access.</td></tr>
+<tr><td><code>android.permission.WAKE_LOCK</code></td><td>Library media/background-operation support; no runtime permission prompt.</td></tr>
+<tr><td><code>android.permission.USE_BIOMETRIC</code></td><td><strong>Unused and should be removed.</strong> No biometric-authentication feature or secure-store requireAuthentication option was found. This permission is not access to raw biometric data.</td></tr>
+<tr><td><code>android.permission.USE_FINGERPRINT</code></td><td><strong>Unused and should be removed.</strong> Legacy biometric capability declaration; no application usage found.</td></tr>
+<tr><td><code>com.anyvideotranslate.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</code></td><td>App-private signature permission also declared with protectionLevel 2. Protects internal AndroidX dynamic receiver delivery; not a user-data permission prompt.</td></tr>
+<tr><td><code>com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE</code></td><td>Store/SDK install-referrer integration permission. Its presence alone does not prove advertising tracking or referrer collection; review actual SDK behavior for final disclosure.</td></tr>
+</table>
+<p><strong>Confirmed absent:</strong> RECORD_AUDIO, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, SYSTEM_ALERT_WINDOW, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, READ_MEDIA_AUDIO, READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED and VIBRATE.</p>
+<h2>Verification completed</h2>
+<ul>
+<li>Android TypeScript check passed.</li>
+<li>Final/legacy configuration separation and final-origin guard checks passed.</li>
+<li>Both stale harnesses were updated; Back/keyboard/result isolation and intake/start-flow checks passed.</li>
+<li>Preparation, audio, save/share, pack/billing-display and friendly-error regression checks passed.</li>
+<li>Actual CreditsLayout rendering was tested for 0:01, 0:30, 1:05 and 60:00 reserved minute displays, plus hidden zero/signed-out holds.</li>
+<li>The Expo web UI renders after font initialization. This is not installed-Android verification and does not prove production native OAuth callbacks or real store purchases.</li>
+</ul>
+<h2>Short phone checklist — not yet performed</h2>
+<ol>
+<li>Decide whether to test this APK or first approve a corrected permission-clean build. To install, open the download on Android and allow installation from that browser/files app if prompted. Keep sharetest installed; confirm the new app's version is 1.0.1 in Android App info.</li>
+<li>Sign in with an existing Google account. Confirm the browser returns to the final app, the existing minutes balance is retained, and sign-in survives an app restart. Also check cancellation/retry. Tenant callback authorization remains an installed-device verification gate.</li>
+<li>Try a short video and an audio/voice note: Check cost, confirm language/cost, then Translate. Check playback, subtitles when selected, min:sec balance/holds, cancel behavior and Library recovery after changing tabs/reopening the app.</li>
+<li>Save to a chosen Android folder and verify the actual file exists/plays. Share to a messaging app and verify receipt. Also share a file into this app and confirm it is staged without translation starting automatically.</li>
+<li><strong>Skip purchases for now.</strong> Configure/test the final package later through Play internal testing. A successful sideload does not prove billing works.</li>
+</ol>
+<h2>Scope and privacy draft</h2>
+<p>No website source, legacy package/profile/catalog/callback, account balance or backend deployment was changed. The reserved-time display fix uses min:sec, not raw seconds labeled as minutes.</p>
+<p><a href="play-data-safety-draft.html">Google Play data-safety draft — not submitted</a>. Exact processor/log/device-record retention, the public deletion-request resource, and collection/sharing details remain explicit pre-submission checks.</p>
+<h2>Creator's decision</h2>
+<p>Keep this APK for phone testing now; do not build a replacement APK. In the next Play AAB, include any fixes from the phone test, block Camera/Biometric/Fingerprint permissions, and show the creator the final packaged merged permission list before upload. No new build or Play upload has been started.</p>
+</main>
+</html>

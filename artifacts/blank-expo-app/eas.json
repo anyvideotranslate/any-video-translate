@@ -1,0 +1,60 @@
+{
+  "build": {
+    "share-test": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "share-usb-test": {
+      "extends": "share-test",
+      "env": {
+        "EXPO_PUBLIC_LOCAL_API_TEST": "1"
+      }
+    },
+    "final-internal": {
+      "extends": "standalone-test",
+      "channel": "android-final-internal",
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "android-final",
+        "EXPO_PUBLIC_TRANSLATION_API_BASE": "https://anyvideotranslate.com/api/translation"
+      }
+    },
+    "final-production": {
+      "extends": "final-internal",
+      "distribution": "store",
+      "environment": "production",
+      "channel": "android-final-production",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "final-live-test": {
+      "extends": "final-internal",
+      "environment": "production",
+      "channel": "android-final-live-test",
+      "env": {
+        "EXPO_PUBLIC_UNPUBLISHED_TEST_BUILD": "0",
+        "EXPO_PUBLIC_TRANSLATION_API_BASE": "https://anyvideotranslate.com/api/translation"
+      }
+    },
+    "final-unpublished-test": {
+      "extends": "final-internal",
+      "channel": "android-final-unpublished-test",
+      "env": {
+        "EXPO_PUBLIC_UNPUBLISHED_TEST_BUILD": "1",
+        "EXPO_PUBLIC_TRANSLATION_API_BASE": "https://6cd5fc13-d1ea-45b5-a093-828448753007-00-8i1i1i42v2ej.janeway.replit.dev/api/translation"
+      }
+    },
+    "standalone-test": {
+      "extends": "share-test",
+      "env": {
+        "EXPO_PUBLIC_STANDALONE_BUILD": "1",
+        "EXPO_PUBLIC_LOCAL_API_TEST": "0",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY": "goog_PuebRwKJAtmJPpWtHBTyYGlxqHk",
+        "EXPO_PUBLIC_TRANSLATION_API_BASE": "https://plum-pastel-objectmodel.replit.app/api/translation"
+      }
+    }
+  }
+}

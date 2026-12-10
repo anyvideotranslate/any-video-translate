@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /api
+Disallow: /translate
+Disallow: /library
+Disallow: /watch
+Disallow: /sign-in
+Sitemap: https://anyvideotranslate.com/sitemap.xml

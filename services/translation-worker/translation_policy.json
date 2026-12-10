@@ -1,0 +1,13 @@
+{
+  "rates": {"voice": 1, "african_source": 2, "spitch_voice": 4, "subtitles": 0.25, "subtitles_only": 0.5},
+  "disabled_voices": [],
+  "voice_overrides": {"kn": "sarvam"},
+  "google_locales": {
+    "et":"et-EE","eu":"eu-ES","gl":"gl-ES","lt":"lt-LT","lv":"lv-LV","yue":"yue-HK",
+    "en":"en-US","ar":"ar-XA","zh":"cmn-CN","nl":"nl-NL","fr":"fr-FR","de":"de-DE","id":"id-ID","it":"it-IT","ja":"ja-JP","ko":"ko-KR","pl":"pl-PL","pt":"pt-BR","ru":"ru-RU","es":"es-ES","sv":"sv-SE","th":"th-TH","tr":"tr-TR","vi":"vi-VN","uk":"uk-UA","ms":"ms-MY","tl":"fil-PH","el":"el-GR","cs":"cs-CZ","ro":"ro-RO","hu":"hu-HU","da":"da-DK","no":"nb-NO","fi":"fi-FI","he":"he-IL","bg":"bg-BG","ca":"ca-ES","sk":"sk-SK","nb":"nb-NO","is":"is-IS","sr":"sr-RS","af":"af-ZA","cmn":"cmn-CN","fil":"fil-PH","ur":"ur-IN"
+  },
+  "targets": {
+    "yue":"Cantonese","uk":"Ukrainian",
+    "af":"Afrikaans","sq":"Albanian","hy":"Armenian","az":"Azerbaijani","eu":"Basque","be":"Belarusian","bs":"Bosnian","bg":"Bulgarian","my":"Burmese","ca":"Catalan","hr":"Croatian","cs":"Czech","da":"Danish","et":"Estonian","fi":"Finnish","gl":"Galician","ka":"Georgian","el":"Greek","he":"Hebrew","hu":"Hungarian","is":"Icelandic","jv":"Javanese","kk":"Kazakh","km":"Khmer","lo":"Lao","la":"Latin","lv":"Latvian","lt":"Lithuanian","lb":"Luxembourgish","mk":"Macedonian","mg":"Malagasy","ms":"Malay","mt":"Maltese","mn":"Mongolian","my":"Burmese","no":"Norwegian","ps":"Pashto","fa":"Persian","ro":"Romanian","sr":"Serbian","si":"Sinhala","sk":"Slovak","sl":"Slovenian","so":"Somali","sw":"Swahili","tl":"Filipino","tt":"Tatar","bo":"Tibetan","tk":"Turkmen","uz":"Uzbek","cy":"Welsh","yi":"Yiddish","ht":"Haitian Creole","su":"Sundanese","oc":"Occitan","fo":"Faroese","nn":"Norwegian Nynorsk","br":"Breton","sn":"Shona","tg":"Tajik","ln":"Lingala","mi":"Māori","haw":"Hawaiian","sa":"Sanskrit","as":"Assamese","ks":"Kashmiri","sat":"Santali","mni":"Manipuri","brx":"Bodo","doi":"Dogri"
+  }
+}

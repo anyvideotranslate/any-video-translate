@@ -1,0 +1,61 @@
+name: Deploy Production (Mumbai)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type 'deploy-production' to confirm production release"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_REGION: asia-south1
+  ARTIFACT_REPO: avt-containers
+  WORKER_SERVICE: avt-worker-prod
+  API_SERVICE: avt-api-prod
+
+jobs:
+  deploy:
+    name: Build & Deploy Production to Cloud Run (asia-south1)
+    runs-on: ubuntu-latest
+    environment: production
+    if: ${{ github.event.inputs.confirm == 'deploy-production' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify GCP Workload Identity secrets are configured
+        run: |
+          if [ -z "${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ] || [ -z "${{ secrets.GCP_DEPLOYER_SA }}" ] || [ -z "${{ secrets.GCP_PROJECT_ID_PROD }}" ]; then
+            echo "GCP production secrets not yet configured — complete Phase 1 Step 2 (GCP Mumbai) first."
+            exit 1
+          fi
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry (Mumbai)
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy Worker & API (enabled once Dockerfiles land in Phase 2)
+        run: |
+          if [ ! -f services/translation-worker/Dockerfile ]; then
+            echo "Dockerfiles will be added in Phase 2 — production pipeline ready."
+            exit 1
+          fi
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID_PROD }}/${{ env.ARTIFACT_REPO }}/${{ env.WORKER_SERVICE }}:${{ github.sha }}"
+          docker build -t "$IMAGE" services/translation-worker
+          docker push "$IMAGE"
+          gcloud run deploy "${{ env.WORKER_SERVICE }}" \
+            --image "$IMAGE" \
+            --region "${{ env.GCP_REGION }}" \
+            --platform managed

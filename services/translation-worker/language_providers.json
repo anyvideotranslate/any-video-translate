@@ -1,0 +1,7 @@
+{
+  "yo": {"name": "Yoruba", "native": "Yorùbá", "enabled": true, "early_access": true, "stt": "spitch", "stt_fallback": "whisper", "translation": "spitch", "tts": "spitch", "voice_enabled": true, "tone": "spitch", "voices": {"female": ["sade", "funmi"], "male": ["femi", "segun"]}},
+  "ha": {"name": "Hausa", "native": "Hausa", "enabled": true, "early_access": true, "stt": "spitch", "stt_fallback": "whisper", "translation": "spitch", "tts": "spitch", "voice_enabled": true, "tone": null, "voices": {"female": ["amina", "zainab"], "male": ["hasan", "aliyu"]}},
+  "ig": {"name": "Igbo", "native": "Igbo", "enabled": true, "early_access": true, "stt": "spitch", "stt_fallback": "whisper", "translation": "spitch", "tts": "spitch", "voice_enabled": true, "tone": null, "voices": {"female": ["ngozi", "amara"], "male": ["obinna", "ebuka"]}},
+  "am": {"name": "Amharic", "native": "አማርኛ", "enabled": true, "early_access": true, "stt": "spitch", "stt_fallback": "whisper", "translation": "spitch", "tts": "spitch", "voice_enabled": true, "tone": null, "voices": {"female": ["hana", "tena"], "male": ["haile", "tesfaye"]}},
+  "sw": {"name": "Swahili", "native": "Kiswahili", "enabled": false, "early_access": true, "stt": null, "stt_fallback": null, "translation": null, "tts": null, "voice_enabled": false, "tone": null, "voices": {"female": [], "male": []}}
+}

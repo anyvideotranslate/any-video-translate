@@ -1,0 +1,129 @@
+# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled output & build caches
+dist/
+tmp/
+out-tsc/
+*.tsbuildinfo
+.tsbuildinfo
+.expo/
+.expo-shared/
+__pycache__/
+*.pyc
+*.pyo
+
+# Dependencies
+node_modules/
+artifacts/api-server/python-deps/
+.pythonlibs/
+.upm/
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Misc & system files
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+.DS_Store
+Thumbs.db
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*service-account*.json
+*service_account*.json
+
+# Replit-only files & local caches
+.replit
+.replitignore
+replit.md
+.cache/
+.config/
+.local/
+.agents/
+/.migration-backup/
+
+# Test media, generated artifacts & verification outputs
+/attached_assets/
+/test-media/
+/generated-artifacts/
+/verification/
+/screenshots/
+/release-inputs/
+/artifacts/avt-website/release/
+
+# Video & audio files (exclude all media by default)
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.m4v
+*.3gp
+*.flv
+*.wmv
+*.mp3
+*.wav
+*.m4a
+*.ogg
+*.opus
+*.flac
+*.aac
+*.amr
+*.wma
+
+# Allowlist: our own generated homepage & app demo audio clips (12 small files)
+!artifacts/avt-website/public/audio/
+!artifacts/avt-website/public/audio/home-demo/
+!artifacts/avt-website/public/audio/home-demo/*.m4a
+!artifacts/blank-expo-app/assets/audio/
+!artifacts/blank-expo-app/assets/audio/*.wav
+!artifacts/blank-expo-app/assets/audio/home-demo/
+!artifacts/blank-expo-app/assets/audio/home-demo/*.m4a
+
+# ML models (downloaded at Docker build time from private GCS or official source)
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.model
+*.tflite
+
+# Mobile builds & archives
+*.apk
+*.aab
+*.ipa
+*.zip
+*.tar
+*.gz
+*.tgz
+*.7z
+*.rar

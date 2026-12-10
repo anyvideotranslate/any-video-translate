@@ -1,0 +1,61 @@
+name: Deploy Staging (Mumbai)
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_REGION: asia-south1
+  ARTIFACT_REPO: avt-containers
+  WORKER_SERVICE: avt-worker-staging
+  API_SERVICE: avt-api-staging
+
+jobs:
+  deploy:
+    name: Build & Deploy Staging to Cloud Run (asia-south1)
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify GCP Workload Identity secrets are configured
+        run: |
+          if [ -z "${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ] || [ -z "${{ secrets.GCP_DEPLOYER_SA }}" ] || [ -z "${{ secrets.GCP_PROJECT_ID_STAGING }}" ]; then
+            echo "GCP staging secrets not yet configured — skipping deploy until Phase 1 Step 2 (GCP Mumbai) is complete."
+            exit 0
+          fi
+
+      - id: auth
+        if: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && secrets.GCP_DEPLOYER_SA != '' && secrets.GCP_PROJECT_ID_STAGING != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - name: Set up Cloud SDK
+        if: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && secrets.GCP_DEPLOYER_SA != '' && secrets.GCP_PROJECT_ID_STAGING != '' }}
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry (Mumbai)
+        if: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && secrets.GCP_DEPLOYER_SA != '' && secrets.GCP_PROJECT_ID_STAGING != '' }}
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy Worker & API (enabled once Dockerfiles land in Phase 2)
+        if: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && secrets.GCP_DEPLOYER_SA != '' && secrets.GCP_PROJECT_ID_STAGING != '' }}
+        run: |
+          if [ ! -f services/translation-worker/Dockerfile ]; then
+            echo "Dockerfiles will be added in Phase 2 — staging pipeline ready."
+            exit 0
+          fi
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID_STAGING }}/${{ env.ARTIFACT_REPO }}/${{ env.WORKER_SERVICE }}:${{ github.sha }}"
+          docker build -t "$IMAGE" services/translation-worker
+          docker push "$IMAGE"
+          gcloud run deploy "${{ env.WORKER_SERVICE }}" \
+            --image "$IMAGE" \
+            --region "${{ env.GCP_REGION }}" \
+            --platform managed

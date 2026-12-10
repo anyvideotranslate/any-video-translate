@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,300..800&family=Anek+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FAF6F0;--ink:#24173A;--muted:#6B6274;--amber:#F4A62A;--soft:#FCEBCB;--line:#ECE4D9}
+*{box-sizing:border-box}body{margin:0;background:#E9E2D8;font-family:'Anek Latin','Anek Devanagari',system-ui,sans-serif;color:var(--ink);padding:30px}
+.cap{font-size:14px;font-weight:700;letter-spacing:.06em;color:#8A5300;text-transform:uppercase;margin:0 0 10px 4px}
+.win{width:1180px;height:640px;border-radius:14px;background:var(--bg);box-shadow:0 20px 40px rgba(36,23,58,.2);overflow:hidden;position:relative;margin-bottom:34px}
+.bar{height:38px;background:#E2DAD0;display:flex;align-items:center;gap:7px;padding:0 14px}.bar i{width:11px;height:11px;border-radius:50%;background:#C9BFB3}
+.bar span{margin-left:14px;background:#fff;border-radius:8px;padding:4px 14px;font-size:12px;color:var(--muted);width:420px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:16px 40px;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800}.logo i{width:28px;height:28px;border-radius:50%;background:var(--ink)}
+.navr{display:flex;gap:22px;align-items:center;font-size:14px;font-weight:700;color:var(--muted)}.bal{background:var(--soft);color:#8A5300;padding:6px 12px;border-radius:14px}
+.main{display:flex;gap:36px;padding:26px 40px}
+.left{flex:1.25}.right{flex:1}
+.title{font-size:20px;font-weight:800;margin:0 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vid{height:350px;border-radius:18px;background:linear-gradient(160deg,#2c3f8f,#141a3a);position:relative}
+.vid .s{position:absolute;left:20px;right:20px;bottom:22px;text-align:center;color:#fff;font-weight:700;font-size:22px}
+.vid .s span{background:rgba(0,0,0,.55);padding:3px 10px;border-radius:8px}
+.vid .p{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.9)}
+.meta{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:14px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 10px;font-weight:700;color:var(--ink)}
+.meta a{color:#8A5300;font-weight:700;text-decoration:underline;margin-left:auto}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:3px;width:320px}
+.seg div{flex:1;text-align:center;font-size:14px;font-weight:700;padding:8px 0;border-radius:11px;color:var(--muted)}.seg .on{background:var(--ink);color:#fff}
+.acts{display:flex;gap:10px;margin-top:16px;position:relative}
+.dl{height:46px;padding:0 26px;border-radius:23px;background:var(--amber);display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+.ib{height:46px;padding:0 18px;border-radius:23px;border:1.5px solid var(--ink);display:flex;align-items:center;gap:6px;font-weight:700;background:#fff}
+.menu{position:absolute;top:54px;left:0;width:330px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 30px rgba(36,23,58,.15);padding:6px;z-index:2}
+.opt{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px}.opt.h{background:var(--bg)}
+.opt i{font-style:normal;width:34px;height:34px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center}
+.opt b{display:block;font-size:14px}.opt small{font-size:12px;color:var(--muted)}
+.keep{font-size:12px;color:var(--muted);margin-top:10px}
+.card{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card .h{display:flex;justify-content:space-between;font-weight:800}.card .h span{font-size:13px;color:#8A5300}
+.card p{margin:8px 0 0;font-size:14px;line-height:1.5}.card p i{font-style:normal;color:var(--muted);margin-right:8px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:14px;color:var(--muted)}
+.rate{display:flex;gap:8px;align-items:center}.rate b{width:34px;height:34px;border-radius:17px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center}
+.new{font-weight:800;color:var(--ink);border:1.5px solid var(--ink);border-radius:18px;padding:7px 14px}
+.dim{position:absolute;inset:0;background:rgba(27,18,41,.45)}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:var(--bg);border-radius:22px;padding:22px 24px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 12px;font-size:20px;display:flex;justify-content:space-between}
+.sv{height:200px;border-radius:14px;background:linear-gradient(160deg,#2c3f8f,#141a3a);position:relative;margin-bottom:6px}
+.sv .s{position:absolute;left:14px;right:14px;text-align:center;color:#fff;font-weight:700}.sv .s span{background:rgba(0,0,0,.55);padding:3px 10px;border-radius:7px}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.06em;color:#8A5300;margin:12px 0 6px}
+.pills{display:flex;gap:8px}.pills div{flex:1;text-align:center;padding:9px 0;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700}
+.pills .on{border-color:var(--ink);background:var(--ink);color:#fff}
+.btns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.btns div{padding:10px 20px;border-radius:22px;font-weight:800}
+</style></head><body>
+<p class="cap">E · Desktop result page (Download menu open)</p>
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>anyvideotranslate.com/translation/…</span></div>
+ <div class="nav"><div class="logo"><i></i>Any Video Translate</div><div class="navr"><span>Translate</span><span>Library</span><span>Minutes</span><span class="bal">3:39</span></div></div>
+ <div class="main">
+  <div class="left"><div class="title">When-Elon-realized-Jack-ma.mp4</div>
+   <div class="vid"><div class="p"></div><div class="s"><span>यह असंभव है, क्योंकि</span></div></div></div>
+  <div class="right" style="padding-top:38px">
+   <div class="meta"><span class="chip">Kannada → Hindi</span><span>1:52 · Dub</span><a>Wrong language?</a></div>
+   <div class="seg"><div class="on">Hindi translation</div><div>Original</div></div>
+   <div class="acts"><div class="dl">⬇ Download ▾</div><div class="ib">⤴ Share</div>
+    <div class="menu"><div class="opt h"><i>🎬</i><div><b>Video · Hindi translation</b><small>MP4</small></div></div>
+     <div class="opt"><i>💬</i><div><b>Video with subtitles</b><small>Bottom · Medium · <u>Change style</u></small></div></div>
+     <div class="opt"><i>📄</i><div><b>Text only (.txt)</b><small>All translated lines</small></div></div><div class="opt"><i>🎞️</i><div><b>Subtitle file (.srt)</b><small>For YouTube or video editors</small></div></div></div></div>
+   <div class="keep">Kept for 24 hours · download to keep it</div>
+   <div class="card" style="margin-top:205px"><div class="h">Transcript <span>Copy</span></div><p><i>0:00</i>मैंने कभी नहीं सोचा था कि मशीनें इंसानों को नियंत्रित करेंगी…</p></div>
+   <div class="foot"><div class="rate">Rate <b>👍</b><b>👎</b></div><div class="new">+ Translate another</div></div>
+  </div></div></div>
+
+<p class="cap">F · Desktop subtitle style</p>
+<div class="win"><div class="bar"><i></i><i></i><i></i><span>anyvideotranslate.com/translation/…</span></div>
+ <div class="nav"><div class="logo"><i></i>Any Video Translate</div><div class="navr"><span>Translate</span><span>Library</span><span>Minutes</span><span class="bal">3:39</span></div></div>
+ <div class="dim"></div>
+ <div class="modal"><h3>Subtitle style <span style="font-size:18px">✕</span></h3>
+  <div class="sv"><div class="s" style="top:50%;transform:translateY(-50%);font-size:24px"><span>यह असंभव है, क्योंकि</span></div></div>
+  <div class="lbl">POSITION</div><div class="pills"><div>Bottom</div><div class="on">Middle</div></div>
+  <div class="lbl">SIZE</div><div class="pills"><div style="font-size:12px">Small</div><div style="font-size:15px">Medium</div><div class="on" style="font-size:19px">Large</div></div>
+  <div class="btns"><div style="border:1.5px solid var(--ink)">Cancel</div><div style="background:var(--amber)">Use this style</div></div>
+ </div></div>
+</body></html>

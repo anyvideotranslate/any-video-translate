@@ -1,0 +1,20 @@
+kind = "mobile"
+previewPath = "/mobile-preview/"
+title = "Any Video Translate"
+description = "Translate the speech in Android audio and video files. Choose a file in the app or share one from another Android app."
+version = "1.0.0"
+id = "artifacts/blank-expo-app"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 25876
+
+[services.development]
+run = "pnpm --filter @workspace/blank-expo-app run dev"
+
+[services.env]
+PORT = "25876"
+BASE_PATH = "/"

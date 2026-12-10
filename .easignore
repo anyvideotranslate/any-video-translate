@@ -1,0 +1,38 @@
+# Preserve source and workspace dependency manifests, not workstation outputs.
+dist
+tmp
+out-tsc
+*.tsbuildinfo
+.expo
+.expo-shared
+node_modules
+/artifacts/api-server/python-deps/
+/.idea/
+/.vscode/
+/.cache/
+/.local/
+/.config/
+/.pythonlibs/
+/.agents/
+/.migration-backup/
+/generated-artifacts/
+/verification/
+/screenshots/
+/attached_assets/
+/coverage/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+/artifacts/blank-expo-app/android/
+/artifacts/blank-expo-app/ios/
+# This one public client configuration is intentionally uploaded. No secrets,
+# cached sessions, Metro files or other .expo contents are included.
+!/artifacts/blank-expo-app/.expo/
+/artifacts/blank-expo-app/.expo/*
+!/artifacts/blank-expo-app/.expo/android-unpublished-auth.json
