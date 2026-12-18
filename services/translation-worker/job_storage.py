@@ -7,12 +7,19 @@ import threading
 from pathlib import Path
 from weakref import WeakValueDictionary
 
-from replit.object_storage import Client
+
+def _default_object_client():
+    gcs_bucket = os.getenv("GCS_MEDIA_BUCKET", "").strip()
+    if gcs_bucket:
+        from gcs_storage import GcsObjectClient
+        return GcsObjectClient(gcs_bucket)
+    from replit.object_storage import Client
+    return Client(bucket_id=os.getenv("TRANSLATION_STORAGE_BUCKET") or None)
 
 
 class JobStorage:
     def __init__(self, client=None, namespace=None):
-        self.client = client or Client(bucket_id=os.getenv("TRANSLATION_STORAGE_BUCKET") or None)
+        self.client = client or _default_object_client()
         # Temporary production verification must never recover or remove real media.
         namespace = namespace or os.getenv("PREPUBLISH_DB_SCHEMA") or os.getenv("NODE_ENV", "development")
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", namespace):

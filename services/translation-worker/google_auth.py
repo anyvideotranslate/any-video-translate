@@ -7,13 +7,17 @@ import threading
 from types import SimpleNamespace
 
 import httpx
+import google.auth
 from google.auth.exceptions import GoogleAuthError, TransportError
+from google.auth.transport.requests import Request as GoogleAuthRequest
 from google.oauth2 import service_account
 
 SECRET_NAME = "GOOGLE_SERVICE_ACCOUNT_JSON"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 _credentials = None
+_project_id: str | None = None
+_is_adc = False
 _lock = threading.Lock()
 
 
@@ -22,9 +26,25 @@ def _check(callback):
         callback()
 
 
+def _use_adc() -> bool:
+    return bool(os.getenv("K_SERVICE") or os.getenv("GOOGLE_USE_ADC", "").lower() in ("1", "true", "yes"))
+
+
 def _load_credentials():
     raw = os.getenv(SECRET_NAME, "")
     if not raw:
+        if _use_adc():
+            try:
+                creds, project = google.auth.default(scopes=SCOPES)
+                project = os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCP_PROJECT_ID") or project
+                if not project:
+                    raise ValueError("Missing GCP project ID for Application Default Credentials.")
+                return creds, project, True
+            except Exception:
+                raise RuntimeError(
+                    "Google Application Default Credentials failed on Cloud Run. "
+                    "Verify the Cloud Run service account has Vertex AI User access (roles/aiplatform.user)."
+                ) from None
         raise RuntimeError(
             f"Gemini TTS requires {SECRET_NAME}: add the downloaded Google service-account JSON "
             "through Secrets, with Vertex AI User access in its Google Cloud project."
@@ -38,7 +58,7 @@ def _load_credentials():
             raise ValueError()
         if info.get("token_uri") != TOKEN_URI or info.get("universe_domain", "googleapis.com") != "googleapis.com":
             raise ValueError()
-        return service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        return service_account.Credentials.from_service_account_info(info, scopes=SCOPES), project, False
     except Exception:
         # JSON/PEM parsing errors can contain secret input. Never expose them.
         raise RuntimeError(
@@ -71,15 +91,16 @@ class _TokenRequest:
 
 def gemini_headers(http_client, check_cancelled=None) -> dict[str, str]:
     """Refresh expired/near-expiry tokens once, safely across concurrent callers."""
-    global _credentials
+    global _credentials, _project_id, _is_adc
     _check(check_cancelled)
     with _lock:
         _check(check_cancelled)
         if _credentials is None:
-            _credentials = _load_credentials()
+            _credentials, _project_id, _is_adc = _load_credentials()
         if not _credentials.valid:
             try:
-                _credentials.refresh(_TokenRequest(http_client, check_cancelled))
+                transport = GoogleAuthRequest() if _is_adc else _TokenRequest(http_client, check_cancelled)
+                _credentials.refresh(transport)
             except GoogleAuthError:
                 raise RuntimeError(
                     "Google service-account authentication failed. Check that the JSON key "
@@ -89,7 +110,8 @@ def gemini_headers(http_client, check_cancelled=None) -> dict[str, str]:
         _check(check_cancelled)
         if not isinstance(_credentials.token, str) or not _credentials.token:
             raise RuntimeError("Google service-account authentication returned no access token.")
+        project = _project_id or getattr(_credentials, "project_id", "")
         return {
             "Authorization": f"Bearer {_credentials.token}",
-            "X-Goog-User-Project": _credentials.project_id,
+            "X-Goog-User-Project": project,
         }

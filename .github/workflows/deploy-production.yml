@@ -17,6 +17,8 @@ env:
   ARTIFACT_REPO: avt-containers
   WORKER_SERVICE: avt-worker-prod
   API_SERVICE: avt-api-prod
+  GCS_MEDIA_BUCKET: avt-media-prod
+  GCS_MODELS_BUCKET: avt-models-prod
 
 jobs:
   deploy:
@@ -30,7 +32,7 @@ jobs:
       - name: Verify GCP Workload Identity secrets are configured
         run: |
           if [ -z "${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ] || [ -z "${{ secrets.GCP_DEPLOYER_SA }}" ] || [ -z "${{ secrets.GCP_PROJECT_ID_PROD }}" ]; then
-            echo "GCP production secrets not yet configured — complete Phase 1 Step 2 (GCP Mumbai) first."
+            echo "GCP production secrets not yet configured."
             exit 1
           fi
 
@@ -46,16 +48,61 @@ jobs:
       - name: Configure Docker for Artifact Registry (Mumbai)
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
 
-      - name: Deploy Worker & API (enabled once Dockerfiles land in Phase 2)
+      - name: Fetch ML models from permanent production models bucket (never media bucket)
         run: |
-          if [ ! -f services/translation-worker/Dockerfile ]; then
-            echo "Dockerfiles will be added in Phase 2 — production pipeline ready."
-            exit 1
+          mkdir -p services/translation-worker/build-models/language-detector
+          gcloud storage cp \
+            "gs://${{ env.GCS_MODELS_BUCKET }}/avt-models/voice-gender/ecapa-voxceleb2-db122215/logmel.onnx" \
+            services/translation-worker/build-models/ecapa-gender.onnx
+          if gcloud storage ls "gs://${{ env.GCS_MODELS_BUCKET }}/faster-whisper-base/**" >/dev/null 2>&1; then
+            gcloud storage cp -r \
+              "gs://${{ env.GCS_MODELS_BUCKET }}/faster-whisper-base/*" \
+              services/translation-worker/build-models/language-detector/
           fi
-          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID_PROD }}/${{ env.ARTIFACT_REPO }}/${{ env.WORKER_SERVICE }}:${{ github.sha }}"
+
+      - name: Build, push & deploy Translation Worker (Production)
+        id: worker
+        run: |
+          PROJECT="${{ secrets.GCP_PROJECT_ID_PROD }}"
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${PROJECT}/${{ env.ARTIFACT_REPO }}/${{ env.WORKER_SERVICE }}:${{ github.sha }}"
           docker build -t "$IMAGE" services/translation-worker
           docker push "$IMAGE"
           gcloud run deploy "${{ env.WORKER_SERVICE }}" \
-            --image "$IMAGE" \
-            --region "${{ env.GCP_REGION }}" \
-            --platform managed
+            --project="$PROJECT" \
+            --image="$IMAGE" \
+            --region="${{ env.GCP_REGION }}" \
+            --platform=managed \
+            --service-account="avt-runtime@${PROJECT}.iam.gserviceaccount.com" \
+            --cpu=4 \
+            --memory=4Gi \
+            --timeout=3600 \
+            --concurrency=4 \
+            --min-instances=1 \
+            --max-instances=20 \
+            --no-allow-unauthenticated \
+            --set-env-vars="NODE_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_USE_ADC=true,GCS_MEDIA_BUCKET=${{ env.GCS_MEDIA_BUCKET }},GCS_MODELS_BUCKET=${{ env.GCS_MODELS_BUCKET }},TRANSLATION_V2_MODEL=gpt-6.1-terra,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts" \
+            --set-secrets="OPENAI_API_KEY=OPENAI_API_KEY:latest,DEEPGRAM_API_KEY=DEEPGRAM_API_KEY:latest,GROQ_API_KEY=GROQ_API_KEY:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SPITCH_API_KEY=SPITCH_API_KEY:latest"
+          WORKER_URL=$(gcloud run services describe "${{ env.WORKER_SERVICE }}" --project="$PROJECT" --region="${{ env.GCP_REGION }}" --format="value(status.url)")
+          echo "url=${WORKER_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Build, push & deploy API Server (Production)
+        run: |
+          PROJECT="${{ secrets.GCP_PROJECT_ID_PROD }}"
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${PROJECT}/${{ env.ARTIFACT_REPO }}/${{ env.API_SERVICE }}:${{ github.sha }}"
+          docker build -f artifacts/api-server/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy "${{ env.API_SERVICE }}" \
+            --project="$PROJECT" \
+            --image="$IMAGE" \
+            --region="${{ env.GCP_REGION }}" \
+            --platform=managed \
+            --service-account="avt-runtime@${PROJECT}.iam.gserviceaccount.com" \
+            --cpu=1 \
+            --memory=1Gi \
+            --timeout=3600 \
+            --concurrency=80 \
+            --min-instances=1 \
+            --max-instances=20 \
+            --allow-unauthenticated \
+            --set-env-vars="NODE_ENV=production,APP_ENV=production,TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:latest,SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_ANON_KEY=SUPABASE_ANON_KEY:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,REVENUECAT_SECRET_API_KEY=REVENUECAT_SECRET_API_KEY:latest,RESEND_API_KEY=RESEND_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"

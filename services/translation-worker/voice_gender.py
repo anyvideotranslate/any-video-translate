@@ -15,7 +15,7 @@ import numpy as np
 
 log = logging.getLogger("uvicorn.error.voice_gender")
 MODEL_KEY = "avt-models/voice-gender/ecapa-voxceleb2-db122215/logmel.onnx"
-MODEL_PATH = Path("/tmp/avt-models/ecapa-gender.onnx")
+MODEL_PATH = Path(os.getenv("VOICE_GENDER_MODEL_PATH", "/tmp/avt-models/ecapa-gender.onnx"))
 # Filled by the reproducible, locally validated export, never downloaded code.
 MODEL_SHA256 = "30b9aecb66d814298a54ef0d51a58da71d6c152d099bd779c424d4883928eee0"
 _session = None
@@ -30,25 +30,31 @@ def initialize():
     """Load and prime once during worker startup, before accepting jobs."""
     global _session
     import onnxruntime as ort
-    from replit.object_storage import Client
     with _lock:
         if _session is not None:
             return
-        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-        if not MODEL_PATH.exists():
-            Client(bucket_id=os.getenv("TRANSLATION_STORAGE_BUCKET") or None).download_to_filename(MODEL_KEY, str(MODEL_PATH))
-        if hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest() != MODEL_SHA256:
-            MODEL_PATH.unlink(missing_ok=True)
+        model_path = Path(os.getenv("VOICE_GENDER_MODEL_PATH", str(MODEL_PATH)))
+        model_path.parent.mkdir(parents=True, exist_ok=True)
+        if not model_path.exists():
+            models_bucket = os.getenv("GCS_MODELS_BUCKET", "").strip()
+            if models_bucket:
+                from gcs_storage import GcsObjectClient
+                GcsObjectClient(models_bucket).download_to_filename(MODEL_KEY, str(model_path))
+            else:
+                from replit.object_storage import Client
+                Client(bucket_id=os.getenv("TRANSLATION_STORAGE_BUCKET") or None).download_to_filename(MODEL_KEY, str(model_path))
+        if hashlib.sha256(model_path.read_bytes()).hexdigest() != MODEL_SHA256:
+            model_path.unlink(missing_ok=True)
             raise RuntimeError("The voice classifier model failed its integrity check.")
         options = ort.SessionOptions()
         options.intra_op_num_threads = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
         options.inter_op_num_threads = 1
-        session = ort.InferenceSession(str(MODEL_PATH), options, providers=["CPUExecutionProvider"])
+        session = ort.InferenceSession(str(model_path), options, providers=["CPUExecutionProvider"])
         session.run(None, {"features": np.zeros((1, 80, 201), np.float32)})
         _session = session
         log.info("Voice classifier loaded and warmed once startup_step=gender_model_loaded startup_instance_id=%s timestamp=%s cpu_threads=%d model_bytes=%d",
                  os.getenv("STARTUP_INSTANCE_ID", "standalone"), datetime.now(timezone.utc).isoformat(),
-                 options.intra_op_num_threads, MODEL_PATH.stat().st_size)
+                 options.intra_op_num_threads, model_path.stat().st_size)
 
 
 def is_initialized():

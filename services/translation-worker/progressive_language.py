@@ -25,7 +25,10 @@ def model():
             from faster_whisper import WhisperModel
             from faster_whisper.utils import download_model
             from huggingface_hub.errors import LocalEntryNotFoundError
-            cache = str(Path(__file__).resolve().parents[2] / ".cache/language-detector")
+            cache = os.getenv(
+                "LANGUAGE_DETECTOR_CACHE_DIR",
+                str(Path(__file__).resolve().parents[2] / ".cache/language-detector"),
+            )
             # A complete cached model must not depend on the model host being
             # reachable during application startup. Fresh installs still download.
             try:
