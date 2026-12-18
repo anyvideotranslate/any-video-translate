@@ -1,0 +1,5 @@
+30b9aecb66d814298a54ef0d51a58da71d6c152d099bd779c424d4883928eee0  build-models/ecapa-gender.onnx
+56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a  build-models/language-detector/config.json
+fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  build-models/language-detector/tokenizer.json
+34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  build-models/language-detector/vocabulary.txt
+d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9  build-models/language-detector/model.bin

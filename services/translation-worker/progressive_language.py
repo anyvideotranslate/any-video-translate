@@ -29,13 +29,18 @@ def model():
                 "LANGUAGE_DETECTOR_CACHE_DIR",
                 str(Path(__file__).resolve().parents[2] / ".cache/language-detector"),
             )
-            # A complete cached model must not depend on the model host being
-            # reachable during application startup. Fresh installs still download.
-            try:
-                model_path = download_model("base", cache_dir=cache, local_files_only=True)
-            except LocalEntryNotFoundError:
-                log.info("Language model is not cached; downloading before readiness.")
-                model_path = download_model("base", cache_dir=cache)
+            # Support a flat pre-baked model directory (Docker / GCS models bucket)
+            # as well as the standard HuggingFace cache layout.
+            if (Path(cache) / "model.bin").is_file():
+                model_path = cache
+            else:
+                # A complete cached model must not depend on the model host being
+                # reachable during application startup. Fresh installs still download.
+                try:
+                    model_path = download_model("base", cache_dir=cache, local_files_only=True)
+                except LocalEntryNotFoundError:
+                    log.info("Language model is not cached; downloading before readiness.")
+                    model_path = download_model("base", cache_dir=cache)
             _model = WhisperModel(model_path, device="cpu", compute_type="int8",
                                   cpu_threads=4, num_workers=1)
     return _model
