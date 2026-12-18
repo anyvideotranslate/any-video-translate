@@ -32,6 +32,9 @@ class WorkerStartupTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(voice_gender, "initialize", side_effect=[RuntimeError("fixture model integrity failure"), None]) as initialize, \
              patch.object(voice_gender, "is_initialized", return_value=True), \
+             patch("progressive_language.warm"), \
+             patch("translation_previews.initialize_preparations"), \
+             patch("translation_previews.PREVIEWS", {}), \
              patch.object(main, "initialize_storage") as storage, \
              patch.object(main, "storage_ready", return_value=True), \
              patch.object(main.shutil, "rmtree"), \
@@ -54,6 +57,9 @@ class WorkerStartupTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(voice_gender, "initialize"), \
              patch.object(voice_gender, "is_initialized", return_value=True), \
+             patch("progressive_language.warm"), \
+             patch("translation_previews.initialize_preparations"), \
+             patch("translation_previews.PREVIEWS", {}), \
              patch.object(main, "initialize_storage", side_effect=[RuntimeError("fixture storage unavailable"), None]), \
              patch.object(main, "storage_ready", return_value=True), \
              patch.object(main.shutil, "rmtree"), \

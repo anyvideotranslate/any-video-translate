@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import re
 import tempfile
 import unittest
@@ -272,6 +273,7 @@ class GoogleSpeechTests(unittest.TestCase):
             pipeline.Utterance(1, 2, "second", "speaker0", diarized=True),
         ]
         with (
+            patch.dict(os.environ, {"TRANSLATION_V2_ENABLED": "true"}),
             patch("fast_line_gender.decode_once", return_value=(np.ones(4000), 2000)),
             patch.object(pipeline, "_median_pitch", return_value=140) as pitch,
             patch("voice_gender._session", None),
