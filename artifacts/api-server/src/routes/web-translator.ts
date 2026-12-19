@@ -10,8 +10,9 @@ import feedbackRouter from "./translation-feedback";
 import { getFeedback } from "../lib/translation-feedback";
 import {
   listWebJobs, refreshWebJob, saveWebJob, readWebJob, signMediaTicket, verifyMediaTicket,
-  workerHeaders, workerUrl, type WebJob,
+  workerHeaders, type WebJob,
 } from "../lib/web-translation-history";
+import { workerFetch } from "../lib/worker-client";
 
 const router = Router();
 const fail = (res: Parameters<RequestHandler>[1], message: string) => res.status(503).json({ error: message });
@@ -27,7 +28,7 @@ router.get("/media/:id/:kind", async (req, res) => {
     }
     const headers: Record<string, string> = workerHeaders(ticket.userId);
     if (req.header("range")) headers.range = req.header("range")!;
-    const response = await fetch(workerUrl(`/jobs/${ticket.jobId}/${ticket.kind}`), { headers });
+    const response = await workerFetch(`/jobs/${ticket.jobId}/${ticket.kind}`, { headers });
     res.status(response.status);
     for (const h of ["content-type", "content-length", "content-range", "accept-ranges", "content-disposition"]) {
       const value = response.headers.get(h); if (value) res.setHeader(h, value);
@@ -75,7 +76,7 @@ router.post("/quote", async (req, res) => {
 router.get("/library", async (_req, res) => {
   try {
     const userId = res.locals.userId as string;
-    const response = await fetch(workerUrl("/jobs"), { headers: workerHeaders(userId), signal: AbortSignal.timeout(4000) });
+    const response = await workerFetch("/jobs", { headers: workerHeaders(userId), signal: AbortSignal.timeout(4000) });
     if (!response.ok) throw new Error("Worker unavailable");
     const live = await response.json() as { jobs: WebJob[] };
     for (const state of live.jobs) await saveWebJob(userId, "live", state);

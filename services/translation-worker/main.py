@@ -164,6 +164,35 @@ def health():
     }
 
 
+@app.get("/internal/language-config")
+async def internal_language_config(request: Request):
+    secret = os.getenv("SESSION_SECRET")
+    provided = request.headers.get("x-translation-proxy-auth", "")
+    expected = (
+        hmac.new(
+            secret.encode(),
+            b"any-video-translate-internal-gateway-v1",
+            hashlib.sha256,
+        ).hexdigest()
+        if secret
+        else ""
+    )
+    if not secret or not hmac.compare_digest(provided, expected):
+        return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+    from pipeline import WHISPER_NAMES, SARVAM_LANGS, TARGET_NAMES
+    from google_speech import GEMINI_LOCALES
+    from translation_policy import policy, voice_provider
+    targets = dict(TARGET_NAMES)
+    targets.update(policy()["targets"])
+    return {
+        "WHISPER_NAMES": WHISPER_NAMES,
+        "SARVAM_LANGS": SARVAM_LANGS,
+        "TARGET_NAMES": targets,
+        "GEMINI_LOCALES": list(GEMINI_LOCALES),
+        "VOICE_PROVIDERS": {code: voice_provider(code) for code in targets},
+    }
+
+
 @app.post("/internal/account-media-purge")
 async def purge_account_media(request: Request):
     if not _billing_generation_registered.is_set():

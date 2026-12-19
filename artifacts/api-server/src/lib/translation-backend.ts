@@ -3,6 +3,7 @@ import path from "node:path";
 import { logger } from "./logger";
 import { waitForTranslationBackend, type TranslationWorkerIdentity } from "./translation-backend-readiness";
 import { startupInstanceId, startupState } from "./startup-state";
+import { isRemoteWorkerMode } from "./worker-client";
 export type { TranslationWorkerIdentity } from "./translation-backend-readiness";
 
 const backendPort = Number(process.env.TRANSLATION_BACKEND_PORT || "5000");
@@ -25,7 +26,7 @@ export async function startTranslationBackend(
   billingPort = Number(process.env.PORT),
   onUnavailable: (error: Error) => void = () => {},
 ): Promise<TranslationWorkerIdentity | null> {
-  if (process.env.NODE_ENV !== "production") return null;
+  if (isRemoteWorkerMode() || process.env.NODE_ENV !== "production") return null;
   if (!Number.isInteger(backendPort) || backendPort < 1 || backendPort > 65535) {
     throw new Error("Invalid TRANSLATION_BACKEND_PORT.");
   }
@@ -47,7 +48,7 @@ export async function startTranslationBackend(
     activeBackend = backend;
   backend.on("error", (error) => {
     activeBackend = null;
-    logger.error({ error, timestamp: new Date().toISOString() }, "Translation backend failed to start; startup remains blocked");
+    logger.error({ err: error, errorMessage: error.message, timestamp: new Date().toISOString() }, "Translation backend failed to start; startup remains blocked");
     onUnavailable(error);
   });
   backend.on("exit", (code, signal) => {
@@ -55,7 +56,7 @@ export async function startTranslationBackend(
     activeBackend = null;
     if (stopping) { process.exit(0); }
     const error = new Error(`Translation backend exited (code=${code}, signal=${signal})`);
-    logger.error({ error, timestamp: new Date().toISOString() }, "Translation backend exited; retrying initialization");
+    logger.error({ err: error, errorMessage: error.message, timestamp: new Date().toISOString() }, "Translation backend exited; retrying initialization");
     onUnavailable(error);
   });
   }

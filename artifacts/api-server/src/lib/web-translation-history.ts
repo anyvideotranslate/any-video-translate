@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { pool } from "@workspace/db";
 import { accountAdvisoryKey } from "./account-state";
 import { isGuestIdentity } from "./guest-access";
+import { buildWorkerUrl, workerFetch } from "./worker-client";
 
 export type WebJob = {
   billing_released?: boolean; billing_checked?: boolean; support_reference?: string;
@@ -28,7 +29,7 @@ export function workerHeaders(userId: string) {
   };
 }
 export function workerUrl(path: string) {
-  return new URL(path, process.env.TRANSLATION_BACKEND_URL ?? "http://127.0.0.1:5000");
+  return buildWorkerUrl(path);
 }
 export async function saveWebJob(userId: string, generation: string, state: WebJob) {
   if (isGuestIdentity(userId)) return;
@@ -131,7 +132,7 @@ export async function listWebJobs(userId: string) {
 }
 export async function refreshWebJob(userId: string, jobId: string) {
   let job = await readWebJob(userId, jobId);
-  const response = await fetch(workerUrl(`/jobs/${jobId}`), {
+  const response = await workerFetch(`/jobs/${jobId}`, {
     headers: workerHeaders(userId), signal: AbortSignal.timeout(4000),
   });
   if (response.ok) {

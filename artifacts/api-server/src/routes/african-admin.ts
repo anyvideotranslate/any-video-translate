@@ -4,7 +4,8 @@ import { pool } from "@workspace/db";
 import { africanConfig } from "../lib/african-languages";
 import { withAccountAdvisoryLock } from "../lib/account-state";
 import { welcomeMinutes } from "../lib/promo-minutes";
-import { workerHeaders, workerUrl } from "../lib/web-translation-history";
+import { workerHeaders } from "../lib/web-translation-history";
+import { workerFetch } from "../lib/worker-client";
 import { assertSecondsBilling, billingConfiguration } from "../lib/billing-units";
 import { issueTesterCode } from "../lib/tester-codes";
 
@@ -85,7 +86,7 @@ router.post("/grants", async (req, res) => {
 });
 router.get("/jobs", async (_req, res) => {
   try {
-    const response = await fetch(workerUrl("/admin/jobs"), {
+    const response = await workerFetch("/admin/jobs", {
       headers: { ...workerHeaders(res.locals.adminUserId), "x-translation-admin-access": "1" },
       signal: AbortSignal.timeout(8000),
     });

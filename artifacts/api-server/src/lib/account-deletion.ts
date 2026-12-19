@@ -1,9 +1,9 @@
 import { pool } from "@workspace/db";
-import { createHmac } from "node:crypto";
 import { clerkClient } from "@clerk/express";
 import { logger } from "./logger";
 import { deleteRevenueCatCustomer } from "./revenuecat-credits";
 import { accountAdvisoryKey } from "./account-state";
+import { workerFetch } from "./worker-client";
 
 type PoolClient = {
   query<Row = unknown>(sql: string, values?: any[]): Promise<{ rows: Row[]; rowCount?: number | null }>;
@@ -66,25 +66,12 @@ export async function beginAccountDeletion(userId: string): Promise<string> {
   });
 }
 
-function internalGatewaySignature(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("The account deletion service is not configured.");
-  return createHmac("sha256", secret)
-    .update("any-video-translate-internal-gateway-v1")
-    .digest("hex");
-}
-
 async function purgeTerminalMedia(userId: string): Promise<void> {
-  const target = new URL(
-    "/internal/account-media-purge",
-    process.env.TRANSLATION_BACKEND_URL ?? "http://127.0.0.1:5000",
-  );
-  const response = await fetch(target, {
+  const response = await workerFetch("/internal/account-media-purge", {
     method: "POST",
     signal: AbortSignal.timeout(30_000),
     headers: {
       "Content-Type": "application/json",
-      "x-translation-proxy-auth": internalGatewaySignature(),
     },
     body: JSON.stringify({ userId }),
   });

@@ -15,9 +15,26 @@ import internalBillingRouter from "./routes/internal-billing";
 import { pool } from "@workspace/db";
 import { cpuInformation, initializeUntilReady, startupState, startupInstanceId } from "./lib/startup-state";
 import { resourcesReady } from "./lib/translation-backend-readiness";
+import { isRemoteWorkerMode } from "./lib/worker-client";
 
 const port = Number(process.env.PORT);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error("A valid PORT environment variable is required.");
+
+function errorFields(error: unknown) {
+  return {
+    err: error,
+    errorMessage: error instanceof Error ? error.message : String(error),
+  };
+}
+
+function assertRemoteWorkerConfig() {
+  const missing = ["DATABASE_URL", "SESSION_SECRET", "TRANSLATION_WORKER_URL"].filter(
+    (name) => !process.env[name]?.trim(),
+  );
+  if (missing.length > 0) {
+    throw new Error(`Missing required API startup environment variable(s): ${missing.join(", ")}`);
+  }
+}
 
 function step(startupStep: string, details = {}) {
   logger.info({ startupInstanceId, startupStep, timestamp: new Date().toISOString(), ...details }, `Startup: ${startupStep}`);
@@ -32,19 +49,21 @@ function maintenanceOnce() {
   maintenanceStarted = true;
   const schedule = (name: string, run: () => Promise<unknown>, interval: number) => {
     setInterval(() => {
-      if (startupState.ready) void run().catch(error => logger.error({ error }, name));
+      if (startupState.ready) void run().catch(error => logger.error(errorFields(error), name));
     }, interval).unref();
   };
   schedule("Credit reconciliation pass failed", reconcilePendingCreditOperations, 30_000);
   schedule("Account deletion retry pass failed", retryAccountDeletions, 30_000);
-  schedule("Clerk self-deletion policy check failed", enforceExistingClerkUsersCannotDeleteSelf, 6 * 60 * 60_000);
+  if (process.env.CLERK_SECRET_KEY) {
+    schedule("Clerk self-deletion policy check failed", enforceExistingClerkUsersCannotDeleteSelf, 6 * 60 * 60_000);
+  }
   startFeedbackEmailSchedule();
   startProviderAlertDelivery();
 }
 
 function unavailable(error: Error) {
   startupState.invalidate();
-  logger.error({ startupInstanceId, error, timestamp: new Date().toISOString() }, "Startup readiness lost; endpoints blocked");
+  logger.error({ startupInstanceId, ...errorFields(error), timestamp: new Date().toISOString() }, "Startup readiness lost; endpoints blocked");
   void initialize();
 }
 
@@ -53,29 +72,44 @@ async function initialize() {
   initializing = true;
   try {
     await initializeUntilReady(startupState, async () => {
-      const worker = await startTranslationBackend(privateBillingPort, unavailable);
-      // Development uses the independently managed worker, never starts another.
-      if (!worker) {
-        const base = process.env.TRANSLATION_BACKEND_URL || "http://127.0.0.1:5000";
-        const response = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
-        const health: unknown = await response.json();
-        if (!response.ok || !resourcesReady(health)) throw new Error("Development worker resources are not initialized.");
+      const remoteWorker = isRemoteWorkerMode();
+      let worker = null;
+      if (remoteWorker) {
+        assertRemoteWorkerConfig();
+        await pool.query("SELECT 1");
+        step("remote_worker_mode", { workerUrl: process.env.TRANSLATION_WORKER_URL });
+      } else {
+        worker = await startTranslationBackend(privateBillingPort, unavailable);
+        // Development uses the independently managed worker, never starts another.
+        if (!worker) {
+          const base = process.env.TRANSLATION_BACKEND_URL || "http://127.0.0.1:5000";
+          const response = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
+          const health: unknown = await response.json();
+          if (!response.ok || !resourcesReady(health)) throw new Error("Development worker resources are not initialized.");
+        }
+        step("python_ready");
+        step("gender_model_loaded");
+        step("storage_ready");
       }
-      step("python_ready");
-      step("gender_model_loaded");
-      step("storage_ready");
       const initialized = await initializeRuntimeSettings();
       if (initialized.welcomeSettingsCreated || initialized.displayPricesCreated) {
         logger.info(initialized, "Initialized missing application settings; existing settings and balances unchanged");
       }
       if (worker) await registerTranslationWorkerGeneration(worker.generation, worker.startedAt);
-      await enforceExistingClerkUsersCannotDeleteSelf();
-      if (shouldRegisterNativeAuthRedirects()) {
-        await ensureNativeAuthRedirect();
-        logger.info("Final Android and sharetest sign-in callbacks are authorized");
+      if (process.env.CLERK_SECRET_KEY) {
+        await enforceExistingClerkUsersCannotDeleteSelf();
+        if (shouldRegisterNativeAuthRedirects()) {
+          await ensureNativeAuthRedirect();
+          logger.info("Final Android and sharetest sign-in callbacks are authorized");
+        }
       }
       startupState.databaseReady = true;
       step("database_billing_ready");
+      if (remoteWorker) {
+        // On Cloud Run, the translation worker is an independent service that may scale to zero.
+        // API readiness depends only on the API's own database and configuration.
+        return;
+      }
       // The private, HMAC-protected channel now permits startup job recovery.
       // Public billing endpoints remain 503 until Python confirms recovery.
       const base = process.env.TRANSLATION_BACKEND_URL || "http://127.0.0.1:5000";
@@ -91,7 +125,7 @@ async function initialize() {
       }
       if (!recovered) throw new Error("Python billing/job recovery did not finish within 180 seconds; retrying.");
     }, (error, attempt) => {
-      logger.error({ startupInstanceId, error, attempt, timestamp: new Date().toISOString() }, "STARTUP FAILED; not ready; retrying initialization");
+      logger.error({ startupInstanceId, ...errorFields(error), attempt, timestamp: new Date().toISOString() }, "STARTUP FAILED; not ready; retrying initialization");
     });
     step("fully_ready", cpuInformation());
     maintenanceOnce();
@@ -118,7 +152,7 @@ publicServer.once("listening", () => {
   });
   privateServer.on("error", error => {
     startupState.invalidate();
-    logger.error({ startupInstanceId, error, timestamp: new Date().toISOString() },
+    logger.error({ startupInstanceId, ...errorFields(error), timestamp: new Date().toISOString() },
       "STARTUP FAILED; private recovery listener unavailable; retrying");
     // Do not initialize or admit traffic without a working recovery channel.
     setTimeout(() => {
@@ -130,7 +164,7 @@ publicServer.once("listening", () => {
 });
 publicServer.on("error", error => {
   startupState.invalidate();
-  logger.fatal({ startupInstanceId, error, timestamp: new Date().toISOString() }, "Could not open public HTTP port");
+  logger.fatal({ startupInstanceId, ...errorFields(error), timestamp: new Date().toISOString() }, "Could not open public HTTP port");
   setTimeout(() => {
     if (!publicServer.listening) publicServer.listen(port, "0.0.0.0");
   }, 5000);
@@ -144,6 +178,7 @@ setInterval(() => {
   checking = true;
   void (async () => {
     await pool.query("SELECT 1");
+    if (isRemoteWorkerMode()) return;
     const base = process.env.TRANSLATION_BACKEND_URL || "http://127.0.0.1:5000";
     const response = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
     const health: unknown = await response.json();

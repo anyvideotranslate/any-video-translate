@@ -1,6 +1,7 @@
 import { pool } from "@workspace/db";
 import { accountAdvisoryKey } from "./account-state";
-import { workerHeaders, workerUrl, readWebJob, type WebJob } from "./web-translation-history";
+import { workerHeaders, readWebJob, type WebJob } from "./web-translation-history";
+import { workerFetch } from "./worker-client";
 
 export const FEEDBACK_REASONS = ["wrong_words", "voice_sounds_off", "wrong_language", "out_of_sync", "other"] as const;
 export type Feedback = { rating: "good" | "needs_work"; reason: string | null; comment: string | null };
@@ -25,7 +26,7 @@ export async function getFeedback(userId: string, jobId: string): Promise<Feedba
 }
 export async function saveFeedback(userId: string, jobId: string, feedback: Feedback) {
   if (!/^[a-f0-9]{32}$/.test(jobId)) return false;
-  const response = await fetch(workerUrl(`/jobs/${jobId}`), {
+  const response = await workerFetch(`/jobs/${jobId}`, {
     headers: workerHeaders(userId), signal: AbortSignal.timeout(4000),
   });
   let job: WebJob | null = null;

@@ -1,4 +1,6 @@
-import { request } from "node:http";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { buildWorkerUrl, getCloudRunIdToken } from "../lib/worker-client";
 import { createHmac } from "node:crypto";
 import { getAuth } from "@clerk/express";
 import type { RequestHandler } from "express";
@@ -112,10 +114,9 @@ export const translationProxy: RequestHandler = async (req, res) => {
     }
   }
 
-  const target = new URL(
-    process.env.TRANSLATION_BACKEND_URL ?? "http://127.0.0.1:5000",
+  const target = buildWorkerUrl(
+    pathname.startsWith("/") ? pathname : `/${pathname}`,
   );
-  target.pathname = pathname.startsWith("/") ? pathname : `/${pathname}`;
   target.search = queryAt < 0 ? "" : req.url.slice(queryAt);
 
   let uploadTooLarge = false;
@@ -126,7 +127,19 @@ export const translationProxy: RequestHandler = async (req, res) => {
   }
   const forwardedHeaders = { ...req.headers };
   if (correctionBody !== undefined) delete forwardedHeaders["transfer-encoding"];
-  const upstream = request(
+  let cloudRunAuthHeader: Record<string, string> = {};
+  if (target.protocol === "https:") {
+    try {
+      const idToken = await getCloudRunIdToken(target.origin);
+      if (idToken) cloudRunAuthHeader = { authorization: `Bearer ${idToken}` };
+    } catch (error) {
+      logger.error({ err: error, errorMessage: error instanceof Error ? error.message : String(error) }, "Failed to obtain Cloud Run ID token for worker proxy");
+      res.status(503).json({ detail: "Translation service authentication is temporarily unavailable." });
+      return;
+    }
+  }
+  const makeRequest = target.protocol === "https:" ? httpsRequest : httpRequest;
+  const upstream = makeRequest(
     target,
     {
       method: req.method,
@@ -140,6 +153,7 @@ export const translationProxy: RequestHandler = async (req, res) => {
         // The worker only needs the identity and gateway authentication.
         "x-guest-token": "",
         ...(publicHealth ? { authorization: "", cookie: "" } : {}),
+        ...cloudRunAuthHeader,
         host: target.host,
         // Never accept a caller-supplied owner identity; this value comes
         // from the verified Clerk bearer token on this request.

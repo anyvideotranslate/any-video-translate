@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { AFRICAN_CODES, africanConfig } from "./african-languages";
 import { LANGUAGE_GROUPS, languageGroup } from "../../../../lib/api-client-react/src/language-groups";
+import { isRemoteWorkerMode, workerFetch } from "./worker-client";
 
 const runFile = promisify(execFile);
 export const LANGUAGE_REGIONS = LANGUAGE_GROUPS;
@@ -105,11 +106,20 @@ async function baseCatalog(): Promise<CatalogLanguage[]> {
       // workflow starts in the API artifact directory.
       const roots = [resolve(process.cwd(), "services/translation-worker"), resolve(process.cwd(), "../../services/translation-worker")];
       const root = roots.find((candidate) => existsSync(resolve(candidate, "pipeline.py")) && existsSync(resolve(candidate, "google_speech.py")));
-      if (!root) throw new Error("Translation configuration not found");
-      const { stdout } = await runFile("python3", [
-        "-c", READ_CONFIG, root,
-      ], { timeout: 5000, maxBuffer: 128 * 1024 });
-      const languages = catalogFromConfig(JSON.parse(stdout));
+      let config: Config;
+      if (root && !isRemoteWorkerMode()) {
+        const { stdout } = await runFile("python3", [
+          "-c", READ_CONFIG, root,
+        ], { timeout: 5000, maxBuffer: 128 * 1024 });
+        config = JSON.parse(stdout) as Config;
+      } else {
+        const response = await workerFetch("/internal/language-config", {
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!response.ok) throw new Error(`Worker language configuration returned HTTP ${response.status}`);
+        config = (await response.json()) as Config;
+      }
+      const languages = catalogFromConfig(config);
       if (!languages.length) throw new Error("Empty language configuration");
       cached = { languages, until: Date.now() + 60_000 };
       return languages;
