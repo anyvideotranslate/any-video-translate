@@ -8,6 +8,7 @@ WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
 COPY lib ./lib
+COPY scripts ./scripts
 COPY artifacts/api-server ./artifacts/api-server
 
 RUN pnpm install --frozen-lockfile --filter @workspace/api-server...
@@ -18,13 +19,13 @@ FROM node:24-slim AS runner
 ENV NODE_ENV=production \
     PORT=8080
 
-WORKDIR /app
+WORKDIR /workspace
 
-COPY --from=builder /workspace/artifacts/api-server/dist ./dist
-COPY --from=builder /workspace/artifacts/api-server/package.json ./package.json
 COPY --from=builder /workspace/node_modules ./node_modules
 COPY --from=builder /workspace/artifacts/api-server/node_modules ./artifacts/api-server/node_modules
+COPY --from=builder /workspace/artifacts/api-server/package.json ./artifacts/api-server/package.json
+COPY --from=builder /workspace/artifacts/api-server/dist ./artifacts/api-server/dist
 
 EXPOSE 8080
 
-CMD ["node", "--enable-source-maps", "./dist/index.mjs"]
+CMD ["node", "--enable-source-maps", "./artifacts/api-server/dist/index.mjs"]
