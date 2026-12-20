@@ -95,17 +95,23 @@ app.use(cors({ exposedHeaders: [
 ] }));
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
-app.use(clerkMiddleware((req) => ({
-  publishableKey: publishableKeyFromHost(
-    getClerkProxyHost(req) ?? "",
-    process.env.CLERK_PUBLISHABLE_KEY,
-  ),
-})));
+if (process.env.CLERK_SECRET_KEY) {
+  app.use(clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
+  })));
+}
 
 // Admin requests have their own verified-owner/lifecycle checks and durable
 // audit gate, including denied requests; do not intercept them beforehand.
 app.use("/api/admin", adminRouter);
 app.use("/api", async (req, res, next) => {
+  if (!process.env.CLERK_SECRET_KEY) {
+    next();
+    return;
+  }
   const userId = getAuth(req).userId;
   if (!userId) {
     next();
