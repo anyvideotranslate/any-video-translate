@@ -22,8 +22,9 @@ def gateway(action, payload):
     if not secret:
         raise SpeechServiceError("The shared Spitch rate-limit gateway is not configured.")
     auth = hmac.new(secret.encode(), b"any-video-translate-internal-gateway-v1", hashlib.sha256).hexdigest()
+    api_base = (os.getenv("API_SERVER_URL") or f"http://127.0.0.1:{os.getenv('API_SERVER_PORT', '8080')}").rstrip("/")
     response = CLIENT.post(
-        f"http://127.0.0.1:{os.getenv('API_SERVER_PORT', '8080')}/api/internal/billing/spitch/{action}",
+        f"{api_base}/api/internal/billing/spitch/{action}",
         headers={"x-translation-proxy-auth": auth}, json=payload,
     )
     response.raise_for_status()

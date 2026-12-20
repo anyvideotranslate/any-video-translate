@@ -71,8 +71,9 @@ def report(response):
         return
     from provider_admission import JOB_KEY
     try:
+        api_base = (os.getenv("API_SERVER_URL") or f"http://127.0.0.1:{os.getenv('API_SERVER_PORT', '8080')}").rstrip("/")
         response = httpx.post(
-            f"http://127.0.0.1:{os.getenv('API_SERVER_PORT', '8080')}/api/internal/billing/provider-error",
+            f"{api_base}/api/internal/billing/provider-error",
             headers={"x-translation-proxy-auth": hmac.new(
                 secret.encode(), b"any-video-translate-internal-gateway-v1", hashlib.sha256).hexdigest()},
             json={"provider": provider, "status": response.status_code, "detail": detail,

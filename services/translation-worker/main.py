@@ -40,19 +40,34 @@ _startup_instance_id = os.getenv("STARTUP_INSTANCE_ID") or WORKER_GENERATION
 
 async def _register_worker_generation() -> None:
     # Standalone development worker uses the API's loopback recovery listener.
-    # Production passes its dynamically assigned private port explicitly.
+    # Cloud Run runs the worker as an independent service without a loopback API.
+    if os.getenv("K_SERVICE") or os.getenv("WORKER_STANDALONE_BILLING", "").lower() in ("1", "true", "yes"):
+        while not _billing_generation_registered.is_set():
+            try:
+                if os.getenv("WORKER_SKIP_STORAGE_INIT", "").lower() not in ("1", "true", "yes"):
+                    await restore_jobs()
+                _billing_generation_registered.set()
+                log.info("startup_step=worker_billing_ready mode=cloud_run startup_instance_id=%s timestamp=%s",
+                         _startup_instance_id, datetime.now(timezone.utc).isoformat())
+            except Exception as error:
+                log.exception("STARTUP FAILED startup_instance_id=%s timestamp=%s cloud-run job restore failed; retrying: %s",
+                              _startup_instance_id, datetime.now(timezone.utc).isoformat(), error)
+                await asyncio.sleep(2)
+        return
+
     api_port = os.getenv("API_SERVER_PORT", "8082")
+    api_base = (os.getenv("API_SERVER_URL") or f"http://127.0.0.1:{api_port}").rstrip("/")
     while not _billing_generation_registered.is_set():
         try:
             secret = os.getenv("SESSION_SECRET")
-            if not api_port or not secret:
+            if not api_base or not secret:
                 raise RuntimeError("Worker billing generation is not configured.")
             signature = hmac.new(
                 secret.encode(), b"any-video-translate-internal-gateway-v1", hashlib.sha256,
             ).hexdigest()
             async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=5.0)) as client:
                 response = await client.post(
-                    f"http://127.0.0.1:{api_port}/api/internal/billing/worker-start",
+                    f"{api_base}/api/internal/billing/worker-start",
                     json={
                         "generation": WORKER_GENERATION,
                         "workerStartedAt": WORKER_STARTED_AT,
@@ -89,14 +104,15 @@ async def _initialize_worker_resources() -> None:
             await asyncio.to_thread(warm_language_detector)
             if not is_initialized():
                 raise RuntimeError("Gender model did not finish loading and warming.")
-            from translation_previews import initialize_preparations
-            await asyncio.to_thread(initialize_preparations)
-            from translation_previews import PREVIEWS, expire
-            for preview in list(PREVIEWS.values()):
-                asyncio.create_task(expire(preview))
-            await asyncio.to_thread(initialize_storage)
-            if not storage_ready():
-                raise RuntimeError("Private translation storage is not ready.")
+            if os.getenv("WORKER_SKIP_STORAGE_INIT", "").lower() not in ("1", "true", "yes"):
+                from translation_previews import initialize_preparations
+                await asyncio.to_thread(initialize_preparations)
+                from translation_previews import PREVIEWS, expire
+                for preview in list(PREVIEWS.values()):
+                    asyncio.create_task(expire(preview))
+                await asyncio.to_thread(initialize_storage)
+                if not storage_ready():
+                    raise RuntimeError("Private translation storage is not ready.")
             _resources_ready = True
             log.info("startup_step=storage_ready startup_instance_id=%s timestamp=%s",
                      _startup_instance_id, datetime.now(timezone.utc).isoformat())
@@ -235,7 +251,9 @@ def test_page():
 @app.get("/android-usb-relay.cjs")
 def android_usb_relay():
     """The dependency-free, loopback-only relay for a USB-connected test phone."""
-    script = Path(__file__).resolve().parents[2] / "artifacts/blank-expo-app/scripts/android-usb-relay.cjs"
+    here = Path(__file__).resolve()
+    workspace_root = here.parents[2] if len(here.parents) > 2 else here.parent
+    script = workspace_root / "artifacts/blank-expo-app/scripts/android-usb-relay.cjs"
     return FileResponse(script, media_type="text/javascript", filename="android-usb-relay.cjs")
 
 

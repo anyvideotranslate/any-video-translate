@@ -109,6 +109,9 @@ class JobCancelled(Exception):
 
 
 def _billing_url() -> str:
+    api_url = os.getenv("API_SERVER_URL", "").strip()
+    if api_url:
+        return f"{api_url.rstrip('/')}/api/internal/billing"
     api_port = os.getenv("API_SERVER_PORT", "8080")
     if not api_port:
         raise RuntimeError("The internal translation billing API is not configured.")

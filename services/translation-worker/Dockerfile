@@ -13,6 +13,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg \
       fontconfig \
+      libharfbuzz0b \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 

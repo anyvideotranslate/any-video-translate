@@ -79,12 +79,37 @@ jobs:
             services/translation-worker/build-models/language-detector/
           (cd services/translation-worker && sha256sum -c model-checksums.sha256)
 
-      - name: Build, push & deploy Translation Worker (Production)
+      - name: Build, smoke-test, push & deploy Translation Worker (Production)
         id: worker
         run: |
           PROJECT="${{ secrets.GCP_PROJECT_ID_PROD }}"
           IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${PROJECT}/${{ env.ARTIFACT_REPO }}/${{ env.WORKER_SERVICE }}:${{ github.sha }}"
           docker build -t "$IMAGE" services/translation-worker
+
+          echo "Running pre-deploy Docker smoke check on worker image..."
+          docker run -d --name worker-smoke -p 18080:8080 \
+            -e K_SERVICE=ci-smoke \
+            -e WORKER_SKIP_STORAGE_INIT=true \
+            -e SESSION_SECRET=ci-smoke-secret \
+            "$IMAGE"
+          trap 'docker rm -f worker-smoke >/dev/null 2>&1 || true' EXIT
+          READY=0
+          for i in $(seq 1 45); do
+            BODY=$(curl -fsS http://127.0.0.1:18080/health 2>/dev/null || true)
+            if echo "$BODY" | grep -q '"status":"ok"' && echo "$BODY" | grep -q '"gender_model_ready":true' && echo "$BODY" | grep -q '"resources_ready":true' && echo "$BODY" | grep -q '"billing_ready":true'; then
+              echo "Worker Docker smoke check passed: $BODY"
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" != "1" ]; then
+            echo "Worker Docker smoke check FAILED! Container logs:"
+            docker logs worker-smoke || true
+            exit 1
+          fi
+          docker rm -f worker-smoke >/dev/null 2>&1 || true
+
           docker push "$IMAGE"
           gcloud run deploy "${{ env.WORKER_SERVICE }}" \
             --project="$PROJECT" \
@@ -105,6 +130,7 @@ jobs:
           echo "url=${WORKER_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Build, push & deploy API Server (Production)
+        id: api
         run: |
           PROJECT="${{ secrets.GCP_PROJECT_ID_PROD }}"
           IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${PROJECT}/${{ env.ARTIFACT_REPO }}/${{ env.API_SERVICE }}:${{ github.sha }}"
@@ -125,3 +151,32 @@ jobs:
             --allow-unauthenticated \
             --set-env-vars="^|^NODE_ENV=production|APP_ENV=production|AVT_ADMIN_EMAILS=admin@anyvideotranslate.com,jackpraveen2@gmail.com|TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
             --set-secrets="DATABASE_URL=DATABASE_URL:latest,SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_ANON_KEY=SUPABASE_ANON_KEY:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,REVENUECAT_SECRET_API_KEY=REVENUECAT_SECRET_API_KEY:latest,RESEND_API_KEY=RESEND_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
+          API_URL=$(gcloud run services describe "${{ env.API_SERVICE }}" --project="$PROJECT" --region="${{ env.GCP_REGION }}" --format="value(status.url)")
+          echo "url=${API_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify live Production health (API + Worker end-to-end)
+        run: |
+          API_URL="${{ steps.api.outputs.url }}"
+          for i in $(seq 1 20); do
+            HEALTHZ=$(curl -fsS "${API_URL}/api/healthz" 2>/dev/null || true)
+            if echo "$HEALTHZ" | grep -q '"ready":true'; then
+              echo "API /api/healthz ready: $HEALTHZ"
+              break
+            fi
+            sleep 3
+          done
+          echo "$HEALTHZ" | grep -q '"ready":true'
+          curl -fsS "${API_URL}/api/pricing" | grep -q '"website_price_table"'
+          LANG_OK=0
+          for i in $(seq 1 15); do
+            if curl -fsS "${API_URL}/api/languages" | grep -q '"languages"'; then
+              echo "API /api/languages OK (API -> Worker IAM + models verified)"
+              LANG_OK=1
+              break
+            fi
+            sleep 4
+          done
+          if [ "$LANG_OK" != "1" ]; then
+            echo "ERROR: /api/languages failed after production deploy!"
+            exit 1
+          fi

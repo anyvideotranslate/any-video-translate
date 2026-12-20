@@ -25,10 +25,11 @@ def model():
             from faster_whisper import WhisperModel
             from faster_whisper.utils import download_model
             from huggingface_hub.errors import LocalEntryNotFoundError
-            cache = os.getenv(
-                "LANGUAGE_DETECTOR_CACHE_DIR",
-                str(Path(__file__).resolve().parents[2] / ".cache/language-detector"),
-            )
+            cache = os.getenv("LANGUAGE_DETECTOR_CACHE_DIR")
+            if not cache:
+                here = Path(__file__).resolve()
+                base_dir = here.parents[2] if len(here.parents) > 2 else here.parent
+                cache = str(base_dir / ".cache/language-detector")
             # Support a flat pre-baked model directory (Docker / GCS models bucket)
             # as well as the standard HuggingFace cache layout.
             if (Path(cache) / "model.bin").is_file():

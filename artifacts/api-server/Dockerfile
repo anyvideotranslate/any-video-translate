@@ -9,6 +9,8 @@ WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
 COPY lib ./lib
 COPY scripts ./scripts
+COPY services/translation-worker/language_providers.json ./services/translation-worker/language_providers.json
+COPY services/translation-worker/translation_policy.json ./services/translation-worker/translation_policy.json
 COPY artifacts/api-server ./artifacts/api-server
 
 RUN pnpm install --frozen-lockfile --filter @workspace/api-server...
@@ -25,6 +27,8 @@ COPY --from=builder /workspace/node_modules ./node_modules
 COPY --from=builder /workspace/artifacts/api-server/node_modules ./artifacts/api-server/node_modules
 COPY --from=builder /workspace/artifacts/api-server/package.json ./artifacts/api-server/package.json
 COPY --from=builder /workspace/artifacts/api-server/dist ./artifacts/api-server/dist
+COPY --from=builder /workspace/services/translation-worker/language_providers.json ./services/translation-worker/language_providers.json
+COPY --from=builder /workspace/services/translation-worker/translation_policy.json ./services/translation-worker/translation_policy.json
 
 EXPOSE 8080
 
