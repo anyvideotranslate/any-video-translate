@@ -196,6 +196,41 @@ async def _release_credit_hold(job: "Job") -> str:
     return "released"
 
 
+LEASE_HEARTBEAT_INTERVAL_SEC = 60.0
+
+
+async def _lease_heartbeat_loop(job: "Job", stop_event: asyncio.Event) -> None:
+    """Renew the billing reservation lease every 60s independent of pipeline progress."""
+    if not job.owner_id:
+        return
+    while not stop_event.is_set() and not job.cancelled.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=LEASE_HEARTBEAT_INTERVAL_SEC)
+            return
+        except asyncio.TimeoutError:
+            pass
+        if stop_event.is_set() or job.cancelled.is_set():
+            return
+        try:
+            await _billing_request("heartbeat", job.owner_id, job.id)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:
+                log.warning(
+                    "Lease heartbeat rejected (409) for job %s — stopping job: %s",
+                    job.id,
+                    _billing_detail(exc.response),
+                )
+                job.cancelled.set()
+                return
+            log.warning(
+                "Lease heartbeat HTTP %s for job %s (will retry on next tick)",
+                exc.response.status_code,
+                job.id,
+            )
+        except Exception:
+            log.warning("Lease heartbeat error for job %s (will retry on next tick)", job.id, exc_info=True)
+
+
 async def _settle_and_acknowledge(job: "Job") -> bool:
     """Wait for durable settle/ack or durable cancellation compensation."""
     job.stage = "settling"
@@ -231,6 +266,14 @@ async def _settle_and_acknowledge(job: "Job") -> bool:
                     return True
                 if ack_state == "cancelled":
                     return False
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:
+                log.warning(
+                    "Late settlement rejected (409) for job %s — reservation lease expired or already refunded",
+                    job.id,
+                )
+                return False
+            log.exception("Settlement HTTP %s for job %s is awaiting reconciliation", exc.response.status_code, job.id)
         except Exception:
             # Transport failures are ambiguous: the Node API may have
             # committed a debit/refund. Retry the same durable operation and
@@ -1348,6 +1391,8 @@ async def _run_job(job: Job) -> None:
         if job.cancelled.is_set():
             return
         job.worker_active = True
+        heartbeat_stop = asyncio.Event()
+        heartbeat_task = asyncio.create_task(_lease_heartbeat_loop(job, heartbeat_stop))
         try:
             await asyncio.to_thread(_process, job)
             if job.cancelled.is_set():
@@ -1432,6 +1477,12 @@ async def _run_job(job: Job) -> None:
                 _fail(job, sanitize(str(error)) or "Translation could not be completed.")
                 await _save_history(job)
         finally:
+            heartbeat_stop.set()
+            heartbeat_task.cancel()
+            try:
+                await heartbeat_task
+            except asyncio.CancelledError:
+                pass
             job.worker_active = False
             if job.cancelled.is_set():
                 if _storage is not None:

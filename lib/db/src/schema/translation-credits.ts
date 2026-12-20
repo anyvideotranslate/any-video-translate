@@ -17,6 +17,7 @@ export const translationCreditReservations = pgTable(
     refundedAt: timestamp("refunded_at", { withTimezone: true }),
     workerGeneration: text("worker_generation"),
     status: varchar("status", { length: 32 }).notNull().default("reserved"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

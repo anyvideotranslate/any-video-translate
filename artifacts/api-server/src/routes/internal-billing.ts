@@ -16,6 +16,7 @@ import {
   acknowledgeSettlement,
   registerTranslationWorkerGeneration,
   releaseMinutes,
+  renewReservationLease,
   reserveMinutes,
   settleMinutes,
   settlePartialMinutes,
@@ -86,7 +87,7 @@ router.post("/provider-error", async (req, res) => {
 });
 router.use(async (req, res, next) => {
   if (["/reserve", "/reserve-correction", "/settle", "/release", "/partial-settle",
-    "/settle-partial", "/acknowledge", "/resize"].includes(req.path)) {
+    "/settle-partial", "/acknowledge", "/resize", "/heartbeat"].includes(req.path)) {
     if (req.body?.unitVersion !== 2) {
       res.status(409).json({ error: "Update the worker: this billing API requires seconds." }); return;
     }
@@ -263,6 +264,28 @@ router.post("/reserve", async (req, res) => {
   }
 });
 
+router.post("/heartbeat", async (req, res) => {
+  const { userId, jobId } = req.body ?? {};
+  if (typeof userId !== "string" || !userId || typeof jobId !== "string" || !jobId) {
+    res.status(400).json({ error: "A user and job are required." });
+    return;
+  }
+  try {
+    const result = await renewReservationLease(userId, jobId);
+    if (!result.renewed) {
+      res.status(409).json({
+        ...result,
+        jobId,
+        error: "Translation reservation lease could not be renewed.",
+      });
+      return;
+    }
+    res.json({ ...result, jobId });
+  } catch (error) {
+    billingError(res, error);
+  }
+});
+
 router.post("/settle", async (req, res) => {
   const { userId, jobId } = req.body ?? {};
   if (typeof userId !== "string" || typeof jobId !== "string") {
@@ -271,6 +294,15 @@ router.post("/settle", async (req, res) => {
   }
   try {
     const state = await settleMinutes(userId, jobId, false);
+    if (state === "cancelled") {
+      res.status(409).json({
+        state,
+        settled: false,
+        jobId,
+        error: "Translation reservation lease expired or was already refunded.",
+      });
+      return;
+    }
     res.status(state === "pending" ? 202 : 200).json({
       state,
       settled: state === "settled",
