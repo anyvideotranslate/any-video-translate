@@ -145,7 +145,7 @@ jobs:
             --min-instances=0 \
             --max-instances=5 \
             --allow-unauthenticated \
-            --set-env-vars="^|^NODE_ENV=production|APP_ENV=staging|AVT_ADMIN_EMAILS=admin@anyvideotranslate.com,jackpraveen2@gmail.com|TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
+            --set-env-vars="^|^NODE_ENV=production|APP_ENV=staging|AVT_ADMIN_EMAILS=admin@anyvideotranslate.com|TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
             --set-secrets="DATABASE_URL=DATABASE_URL:latest,SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_ANON_KEY=SUPABASE_ANON_KEY:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,REVENUECAT_SECRET_API_KEY=REVENUECAT_SECRET_API_KEY:latest,RESEND_API_KEY=RESEND_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
           API_URL=$(gcloud run services describe "${{ env.API_SERVICE }}" --project="$PROJECT" --region="${{ env.GCP_REGION }}" --format="value(status.url)")
           echo "url=${API_URL}" >> "$GITHUB_OUTPUT"
