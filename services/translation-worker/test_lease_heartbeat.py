@@ -12,10 +12,13 @@ class LeaseHeartbeatTests(unittest.IsolatedAsyncioTestCase):
     def _make_job(self) -> jobs.Job:
         return jobs.Job(
             id="a" * 32,
-            filename="clip.mp4",
+            dir=Path("/tmp/test-lease-job"),
+            input_path=Path("/tmp/test-lease-job/input.mp4"),
             target_lang="es",
             source_lang="en",
-            dir=Path("/tmp/test-lease-job"),
+            email="",
+            duration=10.0,
+            minutes=10,
             owner_id="guest:test-lease",
         )
 
