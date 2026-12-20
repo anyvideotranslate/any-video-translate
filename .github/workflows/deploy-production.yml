@@ -45,6 +45,23 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Run guarded database migrations (Production — after approval)
+        run: |
+          pnpm install --frozen-lockfile --filter @workspace/db
+          PROJECT="${{ secrets.GCP_PROJECT_ID_PROD }}"
+          DB_URL=$(gcloud secrets versions access latest --secret=DATABASE_URL --project="$PROJECT")
+          echo "::add-mask::$DB_URL"
+          DATABASE_URL="$DB_URL" node scripts/db/run-migrations.mjs
+
       - name: Configure Docker for Artifact Registry (Mumbai)
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
 
@@ -82,8 +99,8 @@ jobs:
             --min-instances=1 \
             --max-instances=20 \
             --no-allow-unauthenticated \
-            --set-env-vars="NODE_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_USE_ADC=true,GCS_MEDIA_BUCKET=${{ env.GCS_MEDIA_BUCKET }},GCS_MODELS_BUCKET=${{ env.GCS_MODELS_BUCKET }},TRANSLATION_V2_MODEL=gpt-6.1-terra,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts" \
-            --set-secrets="OPENAI_API_KEY=OPENAI_API_KEY:latest,DEEPGRAM_API_KEY=DEEPGRAM_API_KEY:latest,GROQ_API_KEY=GROQ_API_KEY:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SPITCH_API_KEY=SPITCH_API_KEY:latest"
+            --set-env-vars="NODE_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_USE_ADC=true,GCS_MEDIA_BUCKET=${{ env.GCS_MEDIA_BUCKET }},GCS_MODELS_BUCKET=${{ env.GCS_MODELS_BUCKET }},TRANSLATION_V2_ENABLED=true,TRANSLATION_V2_MODEL=gpt-6.1-terra,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts" \
+            --set-secrets="OPENAI_API_KEY=OPENAI_API_KEY:latest,DEEPGRAM_API_KEY=DEEPGRAM_API_KEY:latest,GROQ_API_KEY=GROQ_API_KEY:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SPITCH_API_KEY=SPITCH_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
           WORKER_URL=$(gcloud run services describe "${{ env.WORKER_SERVICE }}" --project="$PROJECT" --region="${{ env.GCP_REGION }}" --format="value(status.url)")
           echo "url=${WORKER_URL}" >> "$GITHUB_OUTPUT"
 
@@ -106,5 +123,5 @@ jobs:
             --min-instances=1 \
             --max-instances=20 \
             --allow-unauthenticated \
-            --set-env-vars="NODE_ENV=production,APP_ENV=production,TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
+            --set-env-vars="^@^NODE_ENV=production@APP_ENV=production@AVT_ADMIN_EMAILS=admin@anyvideotranslate.com,jackpraveen2@gmail.com@TRANSLATION_WORKER_URL=${{ steps.worker.outputs.url }}" \
             --set-secrets="DATABASE_URL=DATABASE_URL:latest,SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_ANON_KEY=SUPABASE_ANON_KEY:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,REVENUECAT_SECRET_API_KEY=REVENUECAT_SECRET_API_KEY:latest,RESEND_API_KEY=RESEND_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
