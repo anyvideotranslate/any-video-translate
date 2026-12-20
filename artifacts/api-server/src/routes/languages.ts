@@ -6,12 +6,16 @@ import { getAuth } from "@clerk/express";
 const router = Router();
 router.get("/languages", async (req, res) => {
   try {
-    const languages = await getLanguageCatalog(getAuth(req).userId);
+    const userId = process.env.CLERK_SECRET_KEY ? getAuth(req).userId : null;
+    const languages = await getLanguageCatalog(userId);
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Authorization, Cookie");
     res.json({ languages, regions: LANGUAGE_REGIONS });
-  } catch {
-    logger.warn("The configured language catalog could not be read");
+  } catch (error) {
+    logger.warn(
+      { err: error, errorMessage: error instanceof Error ? error.message : String(error) },
+      "The configured language catalog could not be read",
+    );
     res.status(503).json({ error: "Language availability is temporarily unavailable. Please try again." });
   }
 });
