@@ -38,6 +38,12 @@ gcloud run services add-iam-policy-binding avt-worker-prod \
   --region="$REGION" \
   --member="serviceAccount:${SA}" \
   --role="roles/run.invoker"
+
+# Allow avt-runtime to call Vertex AI Gemini TTS via ADC
+gcloud services enable aiplatform.googleapis.com --project="$PROJECT"
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${SA}" \
+  --role="roles/aiplatform.user"
 ```
 
 ## 2. Verify Production Configuration
