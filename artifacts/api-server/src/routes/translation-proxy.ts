@@ -1,8 +1,10 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { buildWorkerUrl, getCloudRunIdToken } from "../lib/worker-client";
+import { enqueueTranslationJobTask, isCloudTasksEnabled } from "../lib/cloud-tasks";
+import { releaseMinutes } from "../lib/translation-billing";
 import { createHmac } from "node:crypto";
-import { getAuth } from "@clerk/express";
+import { safeGetUserId } from "../lib/safe-auth";
 import type { RequestHandler } from "express";
 import { logger } from "../lib/logger";
 import { translationPriority } from "../lib/translation-priority";
@@ -28,7 +30,7 @@ export const translationProxy: RequestHandler = async (req, res) => {
   // This read-only worker probe must work without Clerk or a protection-bypass
   // token so Android release checks detect deployment access gates.
   const publicHealth = req.method === "GET" && pathname === "/health";
-  const userId = getAuth(req).userId ?? res.locals.guestId;
+  const userId = safeGetUserId(req) ?? res.locals.guestId;
   if (!userId && !publicHealth) {
     res.status(401).json({ code: "identity_required", detail: "Sign in again or restore your guest trial to translate videos." });
     return;
@@ -138,6 +140,8 @@ export const translationProxy: RequestHandler = async (req, res) => {
       return;
     }
   }
+  const dispatchViaCloudTasks =
+    isCloudTasksEnabled() && (kind === "job" || kind === "retry" || kind === "correction");
   const makeRequest = target.protocol === "https:" ? httpsRequest : httpRequest;
   const upstream = makeRequest(
     target,
@@ -146,6 +150,7 @@ export const translationProxy: RequestHandler = async (req, res) => {
       headers: {
         ...forwardedHeaders,
         "x-avt-request-id": res.locals.translationRequestId ?? "",
+        ...(dispatchViaCloudTasks ? { "x-translation-dispatch-mode": "cloud-tasks" } : {}),
         ...(correctionBody === undefined ? {} : {
           "content-type": "application/json",
           "content-length": String(Buffer.byteLength(correctionBody)),
@@ -191,6 +196,61 @@ export const translationProxy: RequestHandler = async (req, res) => {
       if ((kind === "job" || kind === "correction" || kind === "retry") && response.statusCode != null &&
           response.statusCode >= 400 && response.statusCode < 500) {
         void releaseUnacceptedJob().then(forward);
+      } else if (
+        dispatchViaCloudTasks &&
+        response.statusCode != null &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300
+      ) {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          void (async () => {
+            const rawBody = Buffer.concat(chunks).toString("utf8");
+            let jobId: string | null = null;
+            try {
+              const parsed = JSON.parse(rawBody) as { job_id?: string };
+              if (typeof parsed.job_id === "string" && /^[a-f0-9]{32}$/.test(parsed.job_id)) {
+                jobId = parsed.job_id;
+              }
+            } catch {
+              // Fall through to error handling below
+            }
+            if (!jobId) {
+              logger.error({ rawBody }, "Worker returned 2xx without valid job_id during Cloud Tasks dispatch");
+              await releaseUnacceptedJob();
+              if (!res.headersSent) {
+                res.status(502).json({ detail: "Translation job could not be scheduled." });
+              }
+              return;
+            }
+            try {
+              await enqueueTranslationJobTask(jobId);
+            } catch (error) {
+              logger.error({ error, jobId }, "Cloud Tasks enqueue failed; releasing reserved minutes");
+              if (userId) {
+                try {
+                  await releaseMinutes(userId, jobId, "cloud-tasks-enqueue-failed");
+                } catch (releaseErr) {
+                  logger.error({ releaseErr, jobId }, "Failed to release minutes after Cloud Tasks enqueue error");
+                }
+              }
+              await releaseUnacceptedJob();
+              if (!res.headersSent) {
+                res.status(503).json({ detail: "Translation queue is temporarily unavailable. Your minutes were not charged." });
+              }
+              return;
+            }
+            res.status(response.statusCode ?? 200);
+            for (const [name, value] of Object.entries(response.headers)) {
+              if (name.startsWith("x-avt-internal-")) continue;
+              if (["x-avt-server-instance-id", "x-avt-server-started-at", "x-avt-request-id", "content-length", "transfer-encoding"].includes(name)) continue;
+              if (value !== undefined) res.setHeader(name, value);
+            }
+            res.setHeader("content-type", "application/json; charset=utf-8");
+            res.send(rawBody);
+          })();
+        });
       } else {
         forward();
       }

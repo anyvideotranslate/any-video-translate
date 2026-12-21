@@ -3,7 +3,7 @@ import { claimGuestTrial, issueGuestToken, verifyGuestToken, returningGuestIdent
 import { getCreditBalance } from "../lib/translation-billing";
 import { logger } from "../lib/logger";
 import { pool } from "@workspace/db";
-import { getAuth } from "@clerk/express";
+import { safeGetUserId } from "../lib/safe-auth";
 import { guestTransferOwner, transferGuest, transferConfirmation } from "../lib/guest-transfer";
 
 const router = Router();
@@ -25,7 +25,7 @@ router.post("/session", async (req, res) => {
   try {
     const deviceId = typeof req.body?.deviceId === "string" ? req.body.deviceId.trim() : "";
     // Sign-in must never trigger a new device gift.
-    if (getAuth(req).userId) {
+    if (safeGetUserId(req)) {
       res.status(409).json({ error: "You are signed in. Use your account balance." }); return;
     }
     const { id, giftGranted } = await claimGuestTrial(deviceId);
@@ -61,7 +61,7 @@ router.get("/credits", async (req, res) => {
   }
 });
 router.post("/transfer", async (req, res) => {
-  const userId = getAuth(req).userId;
+  const userId = safeGetUserId(req);
   const guestId = verifyGuestToken(req.header("x-guest-token"));
   res.setHeader("Cache-Control", "no-store");
   if (!userId || !guestId) {

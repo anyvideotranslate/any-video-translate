@@ -128,12 +128,13 @@ async def require_translation_gateway(request: Request, call_next):
     # Replit forwards the standalone worker's port. Guard every job and upload
     # intent method, not only upload POSTs, before routing or multipart parsing.
     path = request.url.path
+    internal_task_path = path.startswith("/internal/tasks/")
     private_translation_path = (
         path == "/jobs" or path.startswith("/jobs/")
         or path == "/upload-intents" or path.startswith("/upload-intents/")
         or path == "/previews" or path.startswith("/previews/")
     )
-    if private_translation_path:
+    if private_translation_path or internal_task_path:
         secret = os.getenv("SESSION_SECRET")
         provided = request.headers.get("x-translation-proxy-auth", "")
         user_id = request.headers.get("x-translation-user-id", "")
@@ -146,7 +147,7 @@ async def require_translation_gateway(request: Request, call_next):
             if secret
             else ""
         )
-        if not secret or not user_id or not hmac.compare_digest(provided, expected):
+        if not secret or (private_translation_path and not user_id) or not hmac.compare_digest(provided, expected):
             return JSONResponse(
                 status_code=403,
                 content={"detail": "Sign in and use the translation API gateway."},

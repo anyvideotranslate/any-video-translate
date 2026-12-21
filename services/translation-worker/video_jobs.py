@@ -776,6 +776,8 @@ async def create_job(
                 # funded translation into an ambiguous failed start.
                 logging.getLogger(__name__).warning("Preparation allowance consumption pending")
         await _save_history(job)
+        if _is_cloud_tasks_dispatch(request):
+            return {"job_id": job_id, "duration_sec": duration, "minutes": minutes, "dispatch": "cloud-tasks"}
         _pending_job_ids.append(job.id)
         _start_next_job()
         return {"job_id": job_id, "duration_sec": duration, "minutes": minutes}
@@ -817,6 +819,10 @@ async def list_jobs(request: Request):
 @router.get("/jobs/{job_id}")
 async def job_status(job_id: str, request: Request):
     _sweep()
+    if os.getenv("K_SERVICE") and _storage is not None:
+        local = JOBS.get(job_id)
+        if local is None or not local.worker_active:
+            await _load_job_from_storage(job_id, force_refresh=True)
     return _get_owned(job_id, request).public()
 
 
@@ -875,9 +881,10 @@ async def retry_job(job_id: str, request: Request):
             parent.retry_job_id = child_id
             await asyncio.to_thread(_persist_job, parent)
             await _save_history(child)
-            _pending_job_ids.append(child_id)
             registered = True
-            _start_next_job()
+            if not _is_cloud_tasks_dispatch(request):
+                _pending_job_ids.append(child_id)
+                _start_next_job()
             return child.public()
         finally:
             if not registered:
@@ -893,6 +900,10 @@ async def retry_job(job_id: str, request: Request):
 @router.get("/jobs/{job_id}/result")
 async def job_result(job_id: str, request: Request):
     _sweep()
+    if os.getenv("K_SERVICE") and _storage is not None:
+        local = JOBS.get(job_id)
+        if local is None or not local.worker_active:
+            await _load_job_from_storage(job_id, force_refresh=True)
     job = _get_owned(job_id, request)
     from audio_output import output_name, download_name
     out = job.dir / output_name(job)
@@ -1063,8 +1074,9 @@ async def correct_language(job_id: str, request: Request):
         JOBS[child_id] = child
         ACTIVE_UPLOADS.pop(child_id, None)
         await _save_history(child)
-        _pending_job_ids.append(child_id)
-        _start_next_job()
+        if not _is_cloud_tasks_dispatch(request):
+            _pending_job_ids.append(child_id)
+            _start_next_job()
         return {"job_id": child_id, "duration_sec": child.duration, "minutes": 0}
     except (Exception, asyncio.CancelledError) as error:
         cleanup_error = None
@@ -1372,21 +1384,103 @@ def _start_next_job() -> None:
         asyncio.create_task(_run_job(job))
 
 
-async def _run_job(job: Job) -> None:
+def _is_cloud_tasks_dispatch(request: Request) -> bool:
+    return request.headers.get("x-translation-dispatch-mode", "").strip().lower() == "cloud-tasks"
+
+
+def _job_from_snapshot(state: dict) -> Job:
+    if state.get("version") != 1:
+        raise RuntimeError("Unsupported durable translation metadata version")
+    directory = JOBS_DIR / state["id"]
+    input_name = state["input_name"]
+    if _storage is not None:
+        _storage.key(state["id"], input_name)
+    fields = {
+        key: value
+        for key, value in state.items()
+        if key not in {"version", "unit_version", "input_name", "providers_used"}
+    }
+    units = state.get("unit_version", 1)
+    if units not in (1, 2):
+        raise RuntimeError("Unsupported durable billing units")
+    if units == 1:
+        for key in ("minutes", "consumed_minutes", "released_minutes"):
+            if fields.get(key) is not None:
+                fields[key] *= 60
+    return Job(
+        dir=directory,
+        input_path=directory / input_name,
+        email=None,
+        providers_used=set(state.get("providers_used", [])),
+        **fields,
+    )
+
+
+async def _load_job_from_storage(job_id: str, *, force_refresh: bool = False) -> Job | None:
+    if _storage is None or not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return JOBS.get(job_id)
+    existing = JOBS.get(job_id)
+    if existing is not None and (not force_refresh or existing.worker_active):
+        return existing
+    state = await asyncio.to_thread(_storage.load_snapshot, job_id)
+    if not state:
+        return existing
+    job = _job_from_snapshot(state)
+    JOBS[job_id] = job
+    return job
+
+
+@router.post("/internal/tasks/run-job")
+async def run_cloud_task_job(request: Request):
+    """Execute a queued translation synchronously inside a Cloud Tasks HTTP request."""
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid Cloud Tasks payload.")
+    job_id = str(payload.get("jobId") or "").strip() if isinstance(payload, dict) else ""
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise HTTPException(400, "A valid 32-character hex jobId is required.")
+
+    job = JOBS.get(job_id)
+    if job is None:
+        job = await _load_job_from_storage(job_id)
+    if job is None:
+        raise HTTPException(404, "Translation job snapshot not found.")
+    if job.stage in {"done", "failed", "removed"}:
+        return {"job_id": job.id, "stage": job.stage, "progress": job.progress, "skipped": True}
+
+    job.dir.mkdir(parents=True, exist_ok=True)
+    if not job.input_path.exists():
+        if _storage is None:
+            raise HTTPException(503, "Durable media storage is not initialized.")
+        await asyncio.to_thread(_storage.download, job, job.input_path)
+    if not job.input_path.exists():
+        raise HTTPException(404, "Translation input media not found in durable storage.")
+
+    JOBS[job.id] = job
+    log.info("cloud_task_start job=%s owner=%s target=%s", job.id, job.owner_id, job.target_lang)
+    await _run_job(job, direct_task=True)
+    log.info("cloud_task_finish job=%s stage=%s progress=%.2f", job.id, job.stage, job.progress)
+    return {"job_id": job.id, "stage": job.stage, "progress": job.progress}
+
+
+async def _run_job(job: Job, *, direct_task: bool = False) -> None:
     global _active_job_id
     # Also permit direct invocation by existing internal callers/tests. Normal
     # requests reserve this slot synchronously in _start_next_job before the
     # task is scheduled, so BackgroundTasks cannot reorder accepted jobs.
-    if job.priority == "paid":
-        if job.id not in _active_paid_job_ids and len(_active_paid_job_ids) < MAX_ACTIVE_PAID_JOBS:
-            _active_paid_job_ids.add(job.id)
-        active_id = job.id if job.id in _active_paid_job_ids else None
-    else:
-        if _active_job_id is None:
-            _active_job_id = job.id
-        active_id = _active_job_id
-    if active_id != job.id:
-        return
+    # Cloud Tasks (direct_task=True) manages concurrency at the queue & Cloud Run level.
+    if not direct_task:
+        if job.priority == "paid":
+            if job.id not in _active_paid_job_ids and len(_active_paid_job_ids) < MAX_ACTIVE_PAID_JOBS:
+                _active_paid_job_ids.add(job.id)
+            active_id = job.id if job.id in _active_paid_job_ids else None
+        else:
+            if _active_job_id is None:
+                _active_job_id = job.id
+            active_id = _active_job_id
+        if active_id != job.id:
+            return
     try:
         if job.cancelled.is_set():
             return
@@ -1502,12 +1596,13 @@ async def _run_job(job: Job) -> None:
                 await asyncio.to_thread(_persist_job, job)
                 await _save_history(job)
     finally:
-        if job.finished is not None:
+        if job.finished is not None and not direct_task:
             asyncio.create_task(_expire_finished_job(job))
-        if _active_job_id == job.id:
-            _active_job_id = None
-        _active_paid_job_ids.discard(job.id)
-        _start_next_job()
+        if not direct_task:
+            if _active_job_id == job.id:
+                _active_job_id = None
+            _active_paid_job_ids.discard(job.id)
+            _start_next_job()
 
 
 async def _expire_finished_job(job: Job) -> None:
@@ -2125,6 +2220,11 @@ async def restore_jobs() -> None:
     global _history_loop
     _history_loop = asyncio.get_running_loop()
     await asyncio.to_thread(initialize_storage)
+    if os.getenv("K_SERVICE"):
+        # Multi-instance Cloud Run: never mark another instance's live GCS job
+        # snapshots as failed on cold start. Jobs are loaded on demand from GCS,
+        # and orphan recovery is owned by PostgreSQL reservation leases.
+        return
     snapshots = await asyncio.to_thread(lambda: list(_storage.snapshots()))
     for state in snapshots:
         if state.get("version") != 1:

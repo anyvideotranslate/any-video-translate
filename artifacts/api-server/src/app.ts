@@ -2,6 +2,7 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware, getAuth } from "@clerk/express";
+import { safeGetUserId } from "./lib/safe-auth";
 import router from "./routes";
 import { translationProxy } from "./routes/translation-proxy";
 import guestRouter from "./routes/guest";
@@ -143,7 +144,7 @@ app.use("/api/web", webTranslatorRouter);
 app.use("/api/guest", guestRouter);
 app.use("/api/auth-diagnostics", authDiagnosticsRouter);
 app.use("/api/translation", async (req, res, next) => {
-  const userId = getAuth(req).userId;
+  const userId = safeGetUserId(req);
   if (!userId) {
     const guestId = verifyGuestToken(req.header("x-guest-token"));
     if (guestId) {

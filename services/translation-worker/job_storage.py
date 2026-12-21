@@ -59,6 +59,16 @@ class JobStorage:
             raise ValueError("Invalid durable media filename")
         return f"{self.prefix}{job_id}/{name}"
 
+    def load_snapshot(self, job_id):
+        """Load a single job snapshot by ID from durable storage, or None if missing."""
+        key = self.key(job_id, "state.json")
+        if not self.client.exists(key):
+            return None
+        state = json.loads(self.client.download_as_text(key))
+        if self.key(state["id"], "state.json") != key:
+            raise ValueError("Invalid durable job snapshot")
+        return state
+
     def snapshots(self):
         # List is also a startup access check; never silently use /tmp instead.
         for obj in self.client.list(prefix=self.prefix):
