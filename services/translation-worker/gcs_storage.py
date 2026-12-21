@@ -17,6 +17,9 @@ class GcsObjectClient:
         self._client = client
         self._bucket = client.bucket(bucket_name)
 
+    def exists(self, key: str) -> bool:
+        return bool(self._bucket.blob(key).exists())
+
     def list(self, prefix: str = ""):
         return [SimpleNamespace(name=blob.name) for blob in self._client.list_blobs(self.bucket_name, prefix=prefix)]
 
