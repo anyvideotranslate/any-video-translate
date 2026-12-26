@@ -203,6 +203,8 @@ class CancellationTests(unittest.IsolatedAsyncioTestCase):
         async def fake_billing(action, user_id, job_id, minutes=None, **extra):
             if action == "job-state":
                 return {"saved": True}
+            if action == "start":  # Lease bookkeeping; no money moves.
+                return {"started": True}
             self.billing_calls.append((action, user_id, job_id, minutes))
             return {
                 "reserve": {"state": "reserved"},
