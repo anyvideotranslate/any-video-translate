@@ -54,7 +54,17 @@ class LeaseHeartbeatTests(unittest.IsolatedAsyncioTestCase):
              mock.patch.object(jobs, "_billing_request", side_effect=fake_billing):
             await jobs._lease_heartbeat_loop(job, stop_event)
 
-        self.assertTrue(job.cancelled.is_set())
+        self.assertTrue(job.lease_lost.is_set())
+        self.assertFalse(job.cancelled.is_set())
+
+    async def test_start_refusals_distinguish_duplicate_from_lapsed(self) -> None:
+        job = self._make_job()
+        req = httpx.Request("POST", "http://example.test/api/internal/billing/start")
+        for reason, expected in (("already_started", "duplicate"), ("lease_expired", "lapsed")):
+            resp = httpx.Response(409, json={"reason": reason}, request=req)
+            with mock.patch.object(jobs, "_billing_request",
+                                   side_effect=httpx.HTTPStatusError("conflict", request=req, response=resp)):
+                self.assertEqual(await jobs._start_reservation(job), expected)
 
     async def test_late_settle_409_returns_false_without_retrying(self) -> None:
         job = self._make_job()

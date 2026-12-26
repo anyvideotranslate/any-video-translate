@@ -21,6 +21,7 @@ import {
   settleMinutes,
   settlePartialMinutes,
   previewPartialMinutes,
+  startReservation,
 } from "../lib/translation-billing";
 
 const router = Router();
@@ -87,7 +88,7 @@ router.post("/provider-error", async (req, res) => {
 });
 router.use(async (req, res, next) => {
   if (["/reserve", "/reserve-correction", "/settle", "/release", "/partial-settle",
-    "/settle-partial", "/acknowledge", "/resize", "/heartbeat"].includes(req.path)) {
+    "/settle-partial", "/acknowledge", "/resize", "/heartbeat", "/start"].includes(req.path)) {
     if (req.body?.unitVersion !== 2) {
       res.status(409).json({ error: "Update the worker: this billing API requires seconds." }); return;
     }
@@ -152,11 +153,12 @@ router.post("/job-recovery", async (req, res) => {
     res.status(400).json({ error: "Invalid recovery request." }); return;
   }
   try {
-    const result = await pool.query<{ status: string; billing_released: boolean; billing_refunded: boolean }>(
+    const result = await pool.query<{ status: string; billing_released: boolean; billing_refunded: boolean; lease_lapsed: boolean }>(
       `SELECT status,
         (status IN ('released','cancelled') AND NOT promo_debited
           AND coalesce(refunded_paid_minutes,0)=0) AS billing_released,
-        (coalesce(refunded_paid_minutes,0)>0 OR refunded_promo_minutes>0) AS billing_refunded
+        (coalesce(refunded_paid_minutes,0)>0 OR refunded_promo_minutes>0) AS billing_refunded,
+        lease_lapsed_at IS NOT NULL AS lease_lapsed
        FROM translation_credit_reservations WHERE job_id=$1 AND user_id=$2`,
       [jobId, userId],
     );
@@ -166,6 +168,7 @@ router.post("/job-recovery", async (req, res) => {
     res.json({ state: result.rows[0]?.status ?? "missing",
       billing_released: result.rows[0]?.billing_released === true,
       billing_refunded: result.rows[0]?.billing_refunded === true,
+      lease_lapsed: result.rows[0]?.lease_lapsed === true,
       account_deleted: Boolean(deleted.rows.length) });
   } catch (error) { billingError(res, error); }
 });
@@ -264,6 +267,24 @@ router.post("/reserve", async (req, res) => {
   }
 });
 
+router.post("/start", async (req, res) => {
+  const { userId, jobId, workerGeneration } = req.body ?? {};
+  if (typeof userId !== "string" || !userId || typeof jobId !== "string" || !jobId ||
+      typeof workerGeneration !== "string" || !workerGeneration) {
+    res.status(400).json({ error: "A user, job and worker generation are required." });
+    return;
+  }
+  try {
+    const result = await startReservation(userId, jobId, workerGeneration);
+    res.status(result.started ? 200 : 409).json({
+      ...result, jobId,
+      ...(result.started ? {} : { error: "This translation can no longer be started." }),
+    });
+  } catch (error) {
+    billingError(res, error);
+  }
+});
+
 router.post("/heartbeat", async (req, res) => {
   const { userId, jobId } = req.body ?? {};
   if (typeof userId !== "string" || !userId || typeof jobId !== "string" || !jobId) {
@@ -272,7 +293,7 @@ router.post("/heartbeat", async (req, res) => {
   }
   try {
     const result = await renewReservationLease(userId, jobId);
-    if (!result.renewed) {
+    if (!result.renewed && result.reason !== "finished") {
       res.status(409).json({
         ...result,
         jobId,

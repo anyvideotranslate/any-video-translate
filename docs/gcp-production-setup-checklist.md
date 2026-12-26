@@ -46,7 +46,28 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
   --role="roles/aiplatform.user"
 ```
 
-## 2. Verify Production Configuration
+## 2. Lease reconciler schedule (after the first production deploy)
+
+```bash
+PROJECT=avt-prod-avt
+REGION=asia-south1
+API_URL=$(gcloud run services describe avt-api-prod --project="$PROJECT" --region="$REGION" --format="value(status.url)")
+
+gcloud services enable cloudscheduler.googleapis.com --project="$PROJECT"
+gcloud iam service-accounts create avt-scheduler --project="$PROJECT" --display-name="AVT reconciler scheduler"
+
+gcloud scheduler jobs create http avt-reconcile \
+  --project="$PROJECT" \
+  --location="$REGION" \
+  --schedule="* * * * *" \
+  --http-method=POST \
+  --uri="${API_URL}/api/internal/scheduler/reconcile" \
+  --oidc-service-account-email="avt-scheduler@${PROJECT}.iam.gserviceaccount.com" \
+  --oidc-token-audience="avt-reconciler" \
+  --attempt-deadline=60s
+```
+
+## 3. Verify Production Configuration
 - `AVT_ADMIN_EMAILS=admin@anyvideotranslate.com` only on `avt-api-prod`
 - `API_SERVER_URL` set on `avt-worker-prod` pointing to `avt-api-prod`
 - `CLOUD_TASKS_QUEUE=avt-translations`, `CLOUD_TASKS_LOCATION=asia-south1`, `GOOGLE_CLOUD_PROJECT=avt-prod-avt` set on `avt-api-prod`

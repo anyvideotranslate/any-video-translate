@@ -18,6 +18,8 @@ export const translationCreditReservations = pgTable(
     workerGeneration: text("worker_generation"),
     status: varchar("status", { length: 32 }).notNull().default("reserved"),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    jobStartedAt: timestamp("job_started_at", { withTimezone: true }),
+    leaseLapsedAt: timestamp("lease_lapsed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

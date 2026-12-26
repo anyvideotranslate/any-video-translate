@@ -12,6 +12,7 @@ import { verifyGuestToken } from "./lib/guest-access";
 import { logger } from "./lib/logger";
 import creditsRouter from "./routes/credits";
 import internalBillingRouter from "./routes/internal-billing";
+import internalSchedulerRouter from "./routes/internal-scheduler";
 import accountRouter from "./routes/account";
 import adminRouter from "./routes/admin";
 import translationFeedbackRouter from "./routes/translation-feedback";
@@ -63,6 +64,8 @@ app.use("/api", billingMaintenanceGate);
 // never turn its handshake/scripts into startup 503s.
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(NETLIFY_CLERK_PROXY_PATH, clerkProxyMiddleware(NETLIFY_WEB_ORIGIN));
+// Waits for readiness itself, so a cold start still completes the pass.
+app.use("/api/internal/scheduler", internalSchedulerRouter);
 // Before authentication, uploads, billing, cost checks or account mutations.
 app.use("/api", (req, res, next) => {
   if (["GET", "HEAD"].includes(req.method) && ["/pricing", "/languages"].includes(req.path)) {

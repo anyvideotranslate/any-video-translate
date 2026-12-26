@@ -198,6 +198,27 @@ async def _release_credit_hold(job: "Job") -> str:
 
 
 LEASE_HEARTBEAT_INTERVAL_SEC = 60.0
+LEASE_LOST_MESSAGE = "This translation was interrupted. You weren’t charged. Please try again."
+
+
+async def _start_reservation(job: "Job") -> str:
+    """Return "start", "duplicate" (another delivery owns it) or "lapsed"."""
+    if not job.owner_id:
+        return "start"
+    try:
+        await _billing_request("start", job.owner_id, job.id)
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status == 404 and "reservation" not in _billing_detail(exc.response):
+            return "start"  # API from before this endpoint, during a rollout.
+        if status != 409:
+            raise
+        try:
+            reason = exc.response.json().get("reason")
+        except ValueError:
+            reason = None
+        return "duplicate" if reason == "already_started" else "lapsed"
+    return "start"
 
 
 async def _lease_heartbeat_loop(job: "Job", stop_event: asyncio.Event) -> None:
@@ -221,7 +242,7 @@ async def _lease_heartbeat_loop(job: "Job", stop_event: asyncio.Event) -> None:
                     job.id,
                     _billing_detail(exc.response),
                 )
-                job.cancelled.set()
+                job.lease_lost.set()
                 return
             log.warning(
                 "Lease heartbeat HTTP %s for job %s (will retry on next tick)",
@@ -273,6 +294,7 @@ async def _settle_and_acknowledge(job: "Job") -> bool:
                     "Late settlement rejected (409) for job %s — reservation lease expired or already refunded",
                     job.id,
                 )
+                job.lease_lost.set()
                 return False
             log.exception("Settlement HTTP %s for job %s is awaiting reconciliation", exc.response.status_code, job.id)
         except Exception:
@@ -366,6 +388,8 @@ class Job:
     billing_refunded: bool = False
     retry_job_id: str | None = None
     retry_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+    # Set when billing refuses to keep this job's hold alive; never persisted.
+    lease_lost: threading.Event = field(default_factory=threading.Event, repr=False, compare=False)
     dub_stats: dict = field(default_factory=lambda: {
         "sped_up_lines": 0, "shortened_lines": 0, "shifted_lines": 0, "max_drift_seconds": 0.0,
     })
@@ -1337,6 +1361,9 @@ class JobStopped(Exception):
 def _check_cancelled(job: Job) -> None:
     if job.cancelled.is_set():
         raise JobCancelled()
+    if job.lease_lost.is_set():
+        # A failure, not a user cancellation: keep the record and show it.
+        raise PipelineError(LEASE_LOST_MESSAGE)
     if getattr(job, "_processing_budget", None):
         job._processing_budget.check()
     if getattr(job, "stop_requested", False) and job.stage in {
@@ -1428,8 +1455,28 @@ async def _load_job_from_storage(job_id: str, *, force_refresh: bool = False) ->
     if not state:
         return existing
     job = _job_from_snapshot(state)
+    if job.stage not in {"done", "failed", "removed"} and job.owner_id:
+        await _fail_if_lease_lapsed(job)
     JOBS[job_id] = job
     return job
+
+
+async def _fail_if_lease_lapsed(job: Job) -> None:
+    """The process that ran this job died and billing has released its hold."""
+    try:
+        billing = await _billing_request("job-recovery", job.owner_id, job.id)
+    except Exception:
+        log.warning("Could not check the lease for job %s", job.id)
+        return
+    if billing.get("lease_lapsed") is not True:
+        return
+    job.stage, job.error, job.finished = "failed", LEASE_LOST_MESSAGE, time.time()
+    job.billing_checked = billing.get("state") in {"released", "cancelled"}
+    job.billing_released = billing.get("billing_released") is True
+    job.billing_refunded = billing.get("billing_refunded") is True
+    job.consumed_minutes, job.released_minutes = 0, job.minutes
+    await asyncio.to_thread(_persist_job, job)
+    await _save_history(job)
 
 
 @router.post("/internal/tasks/run-job")
@@ -1459,6 +1506,8 @@ async def run_cloud_task_job(request: Request):
     if not job.input_path.exists():
         raise HTTPException(404, "Translation input media not found in durable storage.")
 
+    if job.worker_active:
+        return {"job_id": job.id, "stage": job.stage, "progress": job.progress, "skipped": True}
     JOBS[job.id] = job
     log.info("cloud_task_start job=%s owner=%s target=%s", job.id, job.owner_id, job.target_lang)
     await _run_job(job, direct_task=True)
@@ -1483,13 +1532,28 @@ async def _run_job(job: Job, *, direct_task: bool = False) -> None:
             active_id = _active_job_id
         if active_id != job.id:
             return
+    duplicate = False
     try:
         if job.cancelled.is_set():
             return
         job.worker_active = True
         heartbeat_stop = asyncio.Event()
-        heartbeat_task = asyncio.create_task(_lease_heartbeat_loop(job, heartbeat_stop))
+        heartbeat_task = None
         try:
+            start_error = None
+            try:
+                decision = await _start_reservation(job)
+            except Exception as error:
+                decision, start_error = "unavailable", error
+            if decision == "duplicate":
+                # Touch nothing: releasing here would free the other run's hold.
+                duplicate = True
+                return
+            if decision == "lapsed":
+                raise PipelineError(LEASE_LOST_MESSAGE)
+            if start_error is not None:
+                raise start_error
+            heartbeat_task = asyncio.create_task(_lease_heartbeat_loop(job, heartbeat_stop))
             await asyncio.to_thread(_process, job)
             if job.cancelled.is_set():
                 raise JobCancelled()
@@ -1517,6 +1581,8 @@ async def _run_job(job: Job, *, direct_task: bool = False) -> None:
             with _finishing_measure(job, "billing_confirmation"):
                 settled = await _settle_and_acknowledge(job)
             if not settled:
+                if job.lease_lost.is_set():
+                    raise PipelineError(LEASE_LOST_MESSAGE)
                 raise JobCancelled()
             if job.stop_requested and not job.partial:
                 job.partial = True
@@ -1574,11 +1640,12 @@ async def _run_job(job: Job, *, direct_task: bool = False) -> None:
                 await _save_history(job)
         finally:
             heartbeat_stop.set()
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
+            if heartbeat_task is not None:
+                heartbeat_task.cancel()
+                try:
+                    await heartbeat_task
+                except asyncio.CancelledError:
+                    pass
             job.worker_active = False
             if job.cancelled.is_set():
                 if _storage is not None:
@@ -1587,7 +1654,7 @@ async def _run_job(job: Job, *, direct_task: bool = False) -> None:
                 if not job.dir.exists() and JOBS.get(job.id) is job:
                     JOBS.pop(job.id, None)
                     await _save_history(job, removed=True)
-            if job.stage != "done":
+            if job.stage != "done" and not duplicate:
                 released = await _release_credit_hold(job)
                 no_charge = job.billing_released if job.billing_checked else released in {"released", "cancelled"}
                 job.billing_checked = True

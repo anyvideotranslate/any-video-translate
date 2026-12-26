@@ -28,6 +28,9 @@ const WORKER_NAME = "translation";
 const WORKER_GENERATION_LOCK = "translation-worker-generation";
 export const RESERVATION_LEASE_SEC = 5 * 60;
 export const RESERVATION_MAX_LEASE_LIFETIME_SEC = 35 * 60;
+/** Upload plus Cloud Tasks queue wait, before processing starts. */
+export const RESERVATION_QUEUED_LEASE_SEC = 60 * 60;
+const LEASE_LAPSED_MESSAGE = "This translation was interrupted. You weren’t charged. Please try again.";
 const HOLD_STATUSES = [
   "reserved",
   "settling",
@@ -620,13 +623,53 @@ export async function reserveMinutes(
       `INSERT INTO translation_credit_reservations
          (job_id, user_id, minutes, status, worker_generation, billing_exempt, lease_expires_at)
        VALUES ($1, $2, $3, 'reserved', $4, $5, now() + ($6 * interval '1 second'))`,
-      [jobId, userId, minutes, reservationGeneration, billingExempt, RESERVATION_LEASE_SEC],
+      [jobId, userId, minutes, reservationGeneration, billingExempt, RESERVATION_QUEUED_LEASE_SEC],
     );
     if (promo.available > 0) {
       const allocated = await allocatePromo(userId, jobId, minutes, client);
       await client.query("UPDATE translation_credit_reservations SET promo_minutes=$2 WHERE job_id=$1",
         [jobId, allocated]);
     }
+  });
+}
+
+/** Processing is beginning. Turns the long queued lease into the short running
+ * lease. Refused when the queued lease lapsed, so no work is done for free. */
+export async function startReservation(
+  userId: string,
+  jobId: string,
+  workerGeneration: string,
+): Promise<{ started: boolean; status: ReservationStatus; reason?: "inactive_status" | "lease_expired" | "already_started" }> {
+  return withTransaction(async (client) => {
+    const result = await client.query<{
+      user_id: string; status: ReservationStatus; worker_generation: string | null;
+      started: boolean; lease_expired: boolean;
+    }>(
+      `SELECT user_id, status, worker_generation, job_started_at IS NOT NULL AS started,
+              (lease_expires_at IS NOT NULL AND lease_expires_at <= now()) AS lease_expired
+       FROM translation_credit_reservations WHERE job_id = $1 FOR UPDATE`,
+      [jobId],
+    );
+    const row = result.rows[0];
+    if (!row || row.user_id !== userId) {
+      throw Object.assign(new Error("No matching credit reservation exists for this translation."), { statusCode: 404 });
+    }
+    if (row.status !== "reserved") return { started: false, status: row.status, reason: "inactive_status" as const };
+    if (row.lease_expired) return { started: false, status: row.status, reason: "lease_expired" as const };
+    if (row.started) {
+      // A retried request from the same process is fine; a second delivery is not.
+      return row.worker_generation === workerGeneration
+        ? { started: true, status: row.status }
+        : { started: false, status: row.status, reason: "already_started" as const };
+    }
+    await client.query(
+      `UPDATE translation_credit_reservations
+       SET job_started_at = now(), worker_generation = $2,
+           lease_expires_at = now() + ($3 * interval '1 second'), updated_at = now()
+       WHERE job_id = $1 AND status = 'reserved'`,
+      [jobId, workerGeneration, RESERVATION_LEASE_SEC],
+    );
+    return { started: true, status: row.status };
   });
 }
 
@@ -637,7 +680,7 @@ export async function renewReservationLease(
   renewed: boolean;
   status: ReservationStatus;
   leaseExpiresAt?: string;
-  reason?: "inactive_status" | "lease_expired" | "max_lifetime_reached";
+  reason?: "finished" | "inactive_status" | "lease_expired" | "max_lifetime_reached";
 }> {
   return withTransaction(async (client) => {
     const result = await client.query<{
@@ -648,7 +691,7 @@ export async function renewReservationLease(
     }>(
       `SELECT user_id, status,
               (lease_expires_at IS NOT NULL AND lease_expires_at <= now()) AS lease_expired,
-              (created_at + ($2 * interval '1 second') <= now()) AS cap_reached
+              (coalesce(job_started_at, created_at) + ($2 * interval '1 second') <= now()) AS cap_reached
        FROM translation_credit_reservations
        WHERE job_id = $1 FOR UPDATE`,
       [jobId, RESERVATION_MAX_LEASE_LIFETIME_SEC],
@@ -659,23 +702,25 @@ export async function renewReservationLease(
       Object.assign(error, { statusCode: 404 });
       throw error;
     }
-    if (row.status !== "reserved" && row.status !== "settling") {
-      return { renewed: false, status: row.status, reason: "inactive_status" };
+    // A heartbeat that lands after a successful debit is not a failure.
+    if (row.status === "settled") return { renewed: false, status: row.status, reason: "finished" as const };
+    if (!["reserved", "settling", "settlement_uncertain", "settlement_applied"].includes(row.status)) {
+      return { renewed: false, status: row.status, reason: "inactive_status" as const };
     }
     if (row.lease_expired) {
-      return { renewed: false, status: row.status, reason: "lease_expired" };
+      return { renewed: false, status: row.status, reason: "lease_expired" as const };
     }
     if (row.cap_reached) {
-      return { renewed: false, status: row.status, reason: "max_lifetime_reached" };
+      return { renewed: false, status: row.status, reason: "max_lifetime_reached" as const };
     }
     const updated = await client.query<{ lease_expires_at: Date | string }>(
       `UPDATE translation_credit_reservations
        SET lease_expires_at = LEAST(
              now() + ($3 * interval '1 second'),
-             created_at + ($4 * interval '1 second')
+             coalesce(job_started_at, created_at) + ($4 * interval '1 second')
            ),
            updated_at = now()
-       WHERE job_id = $1 AND user_id = $2 AND status IN ('reserved', 'settling')
+       WHERE job_id = $1 AND user_id = $2
        RETURNING lease_expires_at`,
       [jobId, userId, RESERVATION_LEASE_SEC, RESERVATION_MAX_LEASE_LIFETIME_SEC],
     );
@@ -704,7 +749,7 @@ export async function settleMinutes(
       if (reservation.lease_expired) {
         // Lease already lapsed: release atomically and reject late settlement.
         await client.query(
-          `UPDATE translation_credit_reservations SET status = 'released', updated_at = now()
+          `UPDATE translation_credit_reservations SET status = 'released', lease_lapsed_at = now(), updated_at = now()
            WHERE job_id = $1 AND user_id = $2 AND status = 'reserved'
              AND lease_expires_at IS NOT NULL AND lease_expires_at <= now()`,
           [jobId, userId],
@@ -774,7 +819,7 @@ export async function settlePartialMinutes(userId: string, jobId: string, minute
     if (row.status === "cancelled" || row.status === "released" || row.status === "cancel_requested" || row.status === "refund_pending") return;
     if (row.status === "reserved" && row.lease_expired) {
       await client.query(
-        `UPDATE translation_credit_reservations SET status = 'released', updated_at = now()
+        `UPDATE translation_credit_reservations SET status = 'released', lease_lapsed_at = now(), updated_at = now()
          WHERE job_id = $1 AND user_id = $2 AND status = 'reserved'
            AND lease_expires_at IS NOT NULL AND lease_expires_at <= now()`,
         [jobId, userId],
@@ -907,7 +952,8 @@ export async function releaseMinutes(
   );
 }
 
-export async function reconcilePendingCreditOperations(): Promise<void> {
+export async function reconcilePendingCreditOperations(): Promise<{ expired: number }> {
+  let lapsed = 0;
   // Multi-instance Cloud Run orphan recovery: expire reservations whose lease lapsed
   // (5-minute lease renewed every 60s, hard-capped at 35 minutes from created_at).
   const expired = await pool.query<{ user_id: string; job_id: string }>(
@@ -933,11 +979,20 @@ export async function reconcilePendingCreditOperations(): Promise<void> {
           const nextStatus = startupRecoveryTarget(current.status);
           if (nextStatus === current.status) return;
           await tx.query(
-            `UPDATE translation_credit_reservations SET status = $3, updated_at = now()
+            `UPDATE translation_credit_reservations SET status = $3, lease_lapsed_at = now(), updated_at = now()
              WHERE job_id = $1 AND user_id = $2 AND status = $4
                AND lease_expires_at IS NOT NULL AND lease_expires_at <= now()`,
             [row.job_id, row.user_id, nextStatus, current.status],
           );
+          // Signed-in and guest history must not keep showing a live job.
+          await tx.query(
+            `UPDATE translation_web_history
+             SET state = state || jsonb_build_object('stage', 'failed', 'error', $3::text), updated_at = now()
+             WHERE job_id = $1 AND user_id = $2
+               AND coalesce(state->>'stage', '') NOT IN ('done', 'failed', 'removed')`,
+            [row.job_id, row.user_id, LEASE_LAPSED_MESSAGE],
+          );
+          lapsed += 1;
           logger.warn(
             { jobId: row.job_id, fromStatus: current.status, toStatus: nextStatus },
             "Expired translation reservation lease; transitioning to orphan recovery",
@@ -1010,6 +1065,7 @@ export async function reconcilePendingCreditOperations(): Promise<void> {
       logger.warn({ error, userId: row.user_id }, "Could not reconcile a pending starter-credit grant");
     }
   }
+  return { expired: lapsed };
 }
 
 // Compatibility alias: API-only restarts must never infer that the worker

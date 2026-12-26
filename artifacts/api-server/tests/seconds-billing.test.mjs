@@ -5,7 +5,8 @@ import {pool} from "@workspace/db";
 import {translationQuote} from "../src/lib/translation-policy";
 import {billingConfiguration,assertSecondsBilling} from "../src/lib/billing-units";
 import {grantStarterMinutes,getCreditBalance,reserveMinutes,settleMinutes,releaseMinutes,
-  acknowledgeSettlement,settlePartialMinutes,previewPartialMinutes} from "../src/lib/translation-billing";
+  acknowledgeSettlement,settlePartialMinutes,previewPartialMinutes,
+  startReservation,renewReservationLease,reconcilePendingCreditOperations} from "../src/lib/translation-billing";
 import {getMinuteHistory} from "../src/lib/minute-history";
 import {issueTesterCode,redeemTesterCode} from "../src/lib/tester-codes";
 import {balances,calls,receipt} from "../src/lib/revenuecat-credits";
@@ -20,13 +21,14 @@ before(async()=>{
     CREATE TABLE translation_credit_settings(id int PRIMARY KEY,welcome_minutes int,unit_version int,financial_state text,updated_by text,updated_at timestamptz default now());
     INSERT INTO translation_credit_settings VALUES(1,300,2,'active',NULL,now());
     CREATE TABLE account_deletion_state(user_id text PRIMARY KEY,status text);
+    CREATE TABLE guest_account_transfers(guest_id text PRIMARY KEY,user_id text,seconds int,created_at timestamptz default now());
     CREATE TABLE translation_billing_worker(worker_name text PRIMARY KEY,generation text,worker_started_at bigint,updated_at timestamptz default now());
     INSERT INTO translation_billing_worker VALUES('translation','fixture','1',now());
     CREATE TABLE translation_starter_grants(user_id text PRIMARY KEY,device_id text UNIQUE,status text,granted_minutes int default 300,guest_remaining_minutes int,created_at timestamptz default now(),updated_at timestamptz default now());
-    CREATE TABLE translation_credit_reservations(job_id text PRIMARY KEY,user_id text,minutes int,status text default 'reserved',worker_generation text,billing_exempt boolean default false,promo_minutes int default 0,promo_debited boolean default false,partial_original_minutes int,refunded_paid_minutes int,refunded_at timestamptz,lease_expires_at timestamptz,created_at timestamptz default now(),updated_at timestamptz default now());
+    CREATE TABLE translation_credit_reservations(job_id text PRIMARY KEY,user_id text,minutes int,status text default 'reserved',worker_generation text,billing_exempt boolean default false,promo_minutes int default 0,promo_debited boolean default false,partial_original_minutes int,refunded_paid_minutes int,refunded_at timestamptz,refunded_promo_minutes int default 0,system_failure_refund boolean default false,lease_expires_at timestamptz,job_started_at timestamptz,lease_lapsed_at timestamptz,created_at timestamptz default now(),updated_at timestamptz default now());
     CREATE TABLE translation_promo_grants(id varchar(64) PRIMARY KEY,user_id text,email text,minutes int,remaining_minutes int,admin_id text,admin_email text,note text,created_at timestamptz default now(),expires_at timestamptz default now()+interval '30 days');
     CREATE TABLE translation_promo_allocations(job_id text,grant_id text,minutes int,PRIMARY KEY(job_id,grant_id));
-    CREATE TABLE translation_web_history(job_id text PRIMARY KEY,user_id text,state jsonb,correction_job_id text);
+    CREATE TABLE translation_web_history(job_id text PRIMARY KEY,user_id text,state jsonb,correction_job_id text,updated_at timestamptz default now());
     CREATE TABLE minute_history_references(reference text PRIMARY KEY,user_id text,kind text,source_id text,UNIQUE(user_id,kind,source_id));
     CREATE TABLE billing_unit_conversions(operation_key text PRIMARY KEY,user_id text,unit_version int,before_amount int,expected_amount int,status text,verified_at timestamptz);
     CREATE TABLE translation_tester_codes(id text PRIMARY KEY,code_hash text UNIQUE,max_uses int,uses int default 0,admin_id text,admin_email text,expires_at timestamptz default now()+interval '30 days');
@@ -57,8 +59,8 @@ test("signup 300 seconds once across concurrent, reinstalled and web/app claims"
   await assert.rejects(grantStarterMinutes(fresh(),device),/already been claimed/);
 });
 test("guest claims 300 seconds once per device, spends 13 atomically, never creates a provider wallet",async()=>{
-  const device=fresh(),user=await claimGuestTrial(device),job=fresh();
-  assert.equal(await claimGuestTrial(device),user);
+  const device=fresh(),{id:user}=await claimGuestTrial(device),job=fresh();
+  assert.equal((await claimGuestTrial(device)).id,user);
   assert.equal((await getCreditBalance(user)).available,300);
   await reserveMinutes(user,job,13,"fixture");await settleMinutes(user,job);await settleMinutes(user,job);
   assert.equal((await getCreditBalance(user)).available,287);
@@ -142,4 +144,23 @@ test("paused or minute-based configuration blocks any new financial writes",asyn
   assert.equal((await billingConfiguration()).active,false);
   await assert.rejects(grantStarterMinutes(fresh(),fresh()),/cutover/);
   await pool.query("UPDATE translation_credit_settings SET unit_version=2,welcome_minutes=300,financial_state='active' WHERE id=1");
+});
+
+test("leases: queued wait, running cap from job start, lapse releases and fails the job",async()=>{
+  const {id:user}=await claimGuestTrial(fresh()),job=fresh();
+  const at=(column)=>pool.query(`SELECT extract(epoch FROM ${column}-now())::int AS s FROM translation_credit_reservations WHERE job_id=$1`,[job]).then(r=>r.rows[0].s);
+  await reserveMinutes(user,job,13,"fixture");
+  assert.ok(await at("lease_expires_at")>3500);
+  // Queued for 40 minutes: still startable, and the running cap counts from now.
+  await pool.query("UPDATE translation_credit_reservations SET created_at=now()-interval '40 minutes' WHERE job_id=$1",[job]);
+  assert.equal((await startReservation(user,job,"one")).started,true);
+  assert.equal((await startReservation(user,job,"two")).reason,"already_started");
+  assert.ok(await at("lease_expires_at")<=300);
+  assert.equal((await renewReservationLease(user,job)).renewed,true);
+  await pool.query("INSERT INTO translation_web_history(job_id,user_id,state) VALUES($1,$2,'{\"stage\":\"dubbing\"}')",[job,user]);
+  await pool.query("UPDATE translation_credit_reservations SET lease_expires_at=now()-interval '1 second' WHERE job_id=$1",[job]);
+  assert.equal((await reconcilePendingCreditOperations()).expired,1);
+  assert.equal((await getCreditBalance(user)).available,300);
+  assert.equal((await pool.query("SELECT state->>'stage' AS stage FROM translation_web_history WHERE job_id=$1",[job])).rows[0].stage,"failed");
+  assert.equal((await startReservation(user,job,"one")).started,false);
 });
