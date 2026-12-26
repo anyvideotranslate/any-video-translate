@@ -120,7 +120,7 @@ jobs:
             --min-instances=0 \
             --max-instances=5 \
             --no-allow-unauthenticated \
-            --set-env-vars="NODE_ENV=staging,GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_USE_ADC=true,GCS_MEDIA_BUCKET=${{ env.GCS_MEDIA_BUCKET }},GCS_MODELS_BUCKET=${{ env.GCS_MODELS_BUCKET }},TRANSLATION_V2_ENABLED=true,TRANSLATION_V2_MODEL=gpt-6.1-terra,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts" \
+            --set-env-vars="NODE_ENV=staging,APP_ENV=staging,GOOGLE_CLOUD_PROJECT=${PROJECT},GOOGLE_USE_ADC=true,GCS_MEDIA_BUCKET=${{ env.GCS_MEDIA_BUCKET }},GCS_MODELS_BUCKET=${{ env.GCS_MODELS_BUCKET }},TRANSLATION_V2_ENABLED=true,TRANSLATION_V2_MODEL=gpt-6.1-terra,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts" \
             --set-secrets="OPENAI_API_KEY=OPENAI_API_KEY:latest,DEEPGRAM_API_KEY=DEEPGRAM_API_KEY:latest,GROQ_API_KEY=GROQ_API_KEY:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SPITCH_API_KEY=SPITCH_API_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
           WORKER_URL=$(gcloud run services describe "${{ env.WORKER_SERVICE }}" --project="$PROJECT" --region="${{ env.GCP_REGION }}" --format="value(status.url)")
           echo "url=${WORKER_URL}" >> "$GITHUB_OUTPUT"

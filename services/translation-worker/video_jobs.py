@@ -46,6 +46,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from speech_rate_limits import SpeechServiceError, JOB_PRIORITY
 from job_storage import JobStorage
+from fault_injection import maybe_exit
 from translation_policy import quote as translation_quote, voice_provider
 from subtitles import write_captions, burn_filter, display_size
 
@@ -381,6 +382,7 @@ class Job:
         self.stage, self.progress = stage, progress
         _persist_job(self)
         _schedule_history(self)
+        maybe_exit(stage, self.filename)  # staging-only crash test
 
     def record_stage_elapsed(self, now=None):
         now = time.monotonic() if now is None else now
