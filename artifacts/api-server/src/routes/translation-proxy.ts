@@ -10,6 +10,7 @@ import { logger } from "../lib/logger";
 import { translationPriority } from "../lib/translation-priority";
 import { isGuestIdentity } from "../lib/guest-access";
 import { transferredGuestIds } from "../lib/guest-transfer";
+import { lapsedJobStatus } from "../lib/lapsed-job";
 import {
   releaseTranslationTestAdmission,
   reserveTranslationTestAdmission,
@@ -38,6 +39,15 @@ export const translationProxy: RequestHandler = async (req, res) => {
   if (!process.env.SESSION_SECRET && !publicHealth) {
     res.status(503).json({ detail: "The translation gateway is not configured." });
     return;
+  }
+  const statusOf = req.method === "GET" ? /^\/jobs\/([a-f0-9]{32})$/.exec(pathname)?.[1] : undefined;
+  if (statusOf && userId) {
+    try {
+      const lapsed = await lapsedJobStatus(userId, statusOf);
+      if (lapsed) { res.setHeader("Cache-Control", "no-store"); res.json(lapsed); return; }
+    } catch (error) {
+      logger.error({ error }, "Could not check for an expired lease; asking the worker");
+    }
   }
   const kind = req.method === "POST"
     ? pathname === "/upload-intents" ? "intent" : pathname === "/jobs" ? "job"

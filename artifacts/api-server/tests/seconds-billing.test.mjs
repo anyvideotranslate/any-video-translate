@@ -11,6 +11,7 @@ import {getMinuteHistory} from "../src/lib/minute-history";
 import {issueTesterCode,redeemTesterCode} from "../src/lib/tester-codes";
 import {balances,calls,receipt} from "../src/lib/revenuecat-credits";
 import {claimGuestTrial} from "../src/lib/guest-access";
+import {lapsedJobStatus} from "../src/lib/lapsed-job";
 import {formatSeconds,costSentence,signedSeconds} from "../../avt-website/src/lib/billing-format";
 import * as native from "../../blank-expo-app/lib/billing-format";
 import express from "express";
@@ -159,7 +160,12 @@ test("leases: queued wait, running cap from job start, lapse releases and fails 
   assert.equal((await renewReservationLease(user,job)).renewed,true);
   await pool.query("INSERT INTO translation_web_history(job_id,user_id,state) VALUES($1,$2,'{\"stage\":\"dubbing\"}')",[job,user]);
   await pool.query("UPDATE translation_credit_reservations SET lease_expires_at=now()-interval '1 second' WHERE job_id=$1",[job]);
+  assert.equal(await lapsedJobStatus(user,job),null);
   assert.equal((await reconcilePendingCreditOperations()).expired,1);
+  const shown=await lapsedJobStatus(user,job);
+  assert.deepEqual([shown.stage,shown.billing_released,shown.released_minutes,shown.error],
+    ["failed",true,13,"This translation failed. Your seconds were returned."]);
+  assert.equal(await lapsedJobStatus("someone-else",job),null);
   assert.equal((await getCreditBalance(user)).available,300);
   assert.equal((await pool.query("SELECT state->>'stage' AS stage FROM translation_web_history WHERE job_id=$1",[job])).rows[0].stage,"failed");
   assert.equal((await startReservation(user,job,"one")).started,false);

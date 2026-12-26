@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import { accountAdvisoryKey } from "./account-state";
 import { isGuestIdentity } from "./guest-access";
 import { buildWorkerUrl, workerFetch } from "./worker-client";
+import { LAPSED_RETURNED_MESSAGE } from "./lapsed-job";
 
 export type WebJob = {
   billing_released?: boolean; billing_checked?: boolean; support_reference?: string;
@@ -74,7 +75,7 @@ export async function saveWebJob(userId: string, generation: string, state: WebJ
 type HistoryRow = {
   state: WebJob; watched: boolean; rating: string | null; correction_job_id: string | null;
   billing_released?: boolean; billing_checked?: boolean; billing_refunded?: boolean;
-  charged_seconds?: number | null;
+  charged_seconds?: number | null; lease_lapsed?: boolean;
 };
 function hydrate(row: HistoryRow): WebJob {
   const job = { ...row.state, watched: row.watched, rating: row.rating,
@@ -87,7 +88,9 @@ function hydrate(row: HistoryRow): WebJob {
     job.billing_refunded = row.billing_refunded === true;
     if (typeof row.charged_seconds === "number") job.consumed_minutes = row.charged_seconds;
     job.support_reference = `AVT-${job.job_id.slice(0,8).toUpperCase()}`;
-    job.error = job.billing_refunded
+    job.error = row.lease_lapsed && (job.billing_released || job.billing_refunded)
+      ? LAPSED_RETURNED_MESSAGE
+      : job.billing_refunded
       ? "This translation didn’t finish. Your payment minutes were refunded."
       : job.billing_released
       ? "Something went wrong on our side. You weren’t charged."
@@ -105,6 +108,7 @@ export async function readWebJob(userId: string, jobId: string) {
     `SELECT h.state,h.watched,h.rating,h.correction_job_id,
       (r.status IN ('released','cancelled','settled')) AS billing_checked,
       (coalesce(r.refunded_paid_minutes,0)>0) AS billing_refunded,
+      r.lease_lapsed_at IS NOT NULL AS lease_lapsed,
       CASE WHEN r.status='settled' THEN r.minutes
         WHEN r.status IN ('released','cancelled') THEN CASE WHEN r.promo_debited THEN r.promo_minutes ELSE 0 END
         ELSE NULL END AS charged_seconds,
@@ -120,6 +124,7 @@ export async function listWebJobs(userId: string) {
     `SELECT h.state,h.watched,h.rating,h.correction_job_id,
       (r.status IN ('released','cancelled','settled')) AS billing_checked,
       (coalesce(r.refunded_paid_minutes,0)>0) AS billing_refunded,
+      r.lease_lapsed_at IS NOT NULL AS lease_lapsed,
       CASE WHEN r.status='settled' THEN r.minutes
         WHEN r.status IN ('released','cancelled') THEN CASE WHEN r.promo_debited THEN r.promo_minutes ELSE 0 END
         ELSE NULL END AS charged_seconds,
@@ -132,6 +137,8 @@ export async function listWebJobs(userId: string) {
 }
 export async function refreshWebJob(userId: string, jobId: string) {
   let job = await readWebJob(userId, jobId);
+  // An expired lease is final, and the worker that ran the job is gone.
+  if (job?.stage === "failed" && job.error === LAPSED_RETURNED_MESSAGE) return job;
   const response = await workerFetch(`/jobs/${jobId}`, {
     headers: workerHeaders(userId), signal: AbortSignal.timeout(4000),
   });
